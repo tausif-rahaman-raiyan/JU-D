@@ -26,7 +26,7 @@
     (function () {
       try {
         var t = localStorage.getItem('jud_theme');
-        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        if (t === 'dark') {
           document.documentElement.setAttribute('data-theme', 'dark');
         }
         var raw = sessionStorage.getItem('jud_auth_hint');
