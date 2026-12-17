@@ -72,7 +72,7 @@ import {
   toDatetimeLocalValue,
   toMilli,
   toMillis,
-} from "./utils.js?v=20261217-rich-images-v1";
+} from "./utils.js?v=20261217-previous-year-question-v1";
 import { buildTemplateJson, parseAndValidateJsonText, validateQuestions } from "./validator.js";
 
 function createBlankEditor() {
