@@ -476,7 +476,6 @@ service cloud.firestore {
           isOwner(uid) && isValidUserProfileUpdate()
         ) || (
           isOwner(uid) &&
-          (!('attemptsStarted' in existing()) || existing().attemptsStarted != true) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
           isValidGpa(incoming().gpa) &&
           incoming().gpa.savedAt == request.time
