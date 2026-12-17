@@ -11,10 +11,11 @@ import {
   listUserAttempts,
   getExam,
   getExamKeys,
+  ensureSubmittedExamKeyAccess,
   getExamLeaderboard,
   getExamQuestions,
   saveAttemptGradeOnce,
-} from "./db.js?v=20261217-best-attempts-v4";
+} from "./db.js?v=20261217-submitted-key-marker-v1";
 import { buildLeaderboardPayload, gradeAttempt, hasScoreMismatch } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import {
@@ -280,6 +281,7 @@ async function syncLeaderboardFromHistory(attempt, targetUid, user) {
 
 async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin }) {
   // Fetch protected answer keys only after submission, then calculate locally.
+  await ensureSubmittedExamKeyAccess(examId, targetUid, attempt.id);
   const [exam, keys] = await Promise.all([
     getExam(examId).catch(() => null),
     getExamKeys(examId),
