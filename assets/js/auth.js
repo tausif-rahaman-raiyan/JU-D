@@ -48,7 +48,7 @@ import {
   getPasswordStrength,
   hasValidGpa,
   sanitizeName,
-} from "./utils.js?v=20261217-uppercase-am-pm";
+} from "./utils.js?v=20261217-previous-year-question-v1";
 
 const RESEND_COOLDOWN_SEC = 60;
 const RESEND_VERIFY_KEY = "jud_verify_resend_until";
