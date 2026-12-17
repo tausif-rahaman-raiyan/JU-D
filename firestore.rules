@@ -142,9 +142,18 @@ service cloud.firestore {
     }
 
     function hasSubmittedAttempt(examId, uid) {
-      return hasAttempt(examId, uid) &&
-        'status' in get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data &&
-        get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data.status == 'submitted';
+      let markerPath = /databases/$(database)/documents/users/$(uid)/submittedExams/$(examId);
+      let legacyPath = /databases/$(database)/documents/attempts/$(examId + '_' + uid);
+      return (
+        exists(markerPath) &&
+        get(markerPath).data.uid == uid &&
+        get(markerPath).data.examId == examId
+      ) || (
+        exists(legacyPath) &&
+        get(legacyPath).data.uid == uid &&
+        get(legacyPath).data.examId == examId &&
+        get(legacyPath).data.status == 'submitted'
+      );
     }
 
     function isValidUserCreate(d) {
@@ -477,6 +486,26 @@ service cloud.firestore {
           isValidId(incoming().lastExamId)
         );
       allow delete: if false;
+
+      // A student may create/update this marker only when the referenced attempt
+      // is already submitted and belongs to that same student and exam.
+      match /submittedExams/{examId} {
+        allow get: if isOwner(uid) || isAdmin();
+        allow list: if false;
+        allow create, update: if isOwner(uid) &&
+          incoming().keys().hasAll(['uid', 'examId', 'attemptId', 'submittedAt']) &&
+          incoming().keys().hasOnly(['uid', 'examId', 'attemptId', 'submittedAt']) &&
+          incoming().uid == uid &&
+          incoming().examId == examId &&
+          incoming().attemptId is string &&
+          isValidId(incoming().attemptId) &&
+          incoming().submittedAt == request.time &&
+          exists(/databases/$(database)/documents/attempts/$(incoming().attemptId)) &&
+          get(/databases/$(database)/documents/attempts/$(incoming().attemptId)).data.uid == uid &&
+          get(/databases/$(database)/documents/attempts/$(incoming().attemptId)).data.examId == examId &&
+          get(/databases/$(database)/documents/attempts/$(incoming().attemptId)).data.status == 'submitted';
+        allow delete: if false;
+      }
     }
 
     match /exams/{examId} {
