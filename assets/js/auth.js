@@ -21,7 +21,7 @@ import {
   listUserAttempts,
   saveStudentGpa,
   subscribePublishedExams,
-} from "./db.js?v=20261217-retakes";
+} from "./db.js?v=20261217-best-attempts";
 import { performSignOut, watchAuth } from "./guard.js";
 import { cacheClear, clearAuthHint, sessionCacheGet } from "./state.js";
 import {
@@ -48,7 +48,7 @@ import {
   getPasswordStrength,
   hasValidGpa,
   sanitizeName,
-} from "./utils.js?v=20261217-retakes";
+} from "./utils.js?v=20261217-global-12h";
 
 const RESEND_COOLDOWN_SEC = 60;
 const RESEND_VERIFY_KEY = "jud_verify_resend_until";
@@ -543,7 +543,7 @@ function renderExamCards() {
           : "Pending grade";
         statusNode = el("span", { class: "chip-static chip-success", text: `Completed · ${totalText}` });
         const viewButton = el("a", { class: "btn btn-secondary btn-sm", href: `./result.html?exam=${encodeURIComponent(exam.id)}`, text: "View result" });
-        actionNode = el("div", { class: "exam-card-actions", style: { display: "flex", flexDirection: "row", flexWrap: "nowrap", alignItems: "center", gap: "8px", whiteSpace: "nowrap" } }, viewButton, startButton);
+        actionNode = el("div", { class: "exam-card-actions", style: { display: "inline-flex", flexDirection: "row", flexWrap: "nowrap", alignItems: "center", justifyContent: "flex-end", gap: "10px", whiteSpace: "nowrap", flexShrink: "0" } }, viewButton, startButton);
       } else {
         statusNode = el("span", { class: win.open ? "chip-static" : "chip-static chip-warning", text: win.open ? "Not attempted" : win.state === "upcoming" ? "Upcoming" : "Closed" });
         actionNode = startButton;
@@ -569,7 +569,7 @@ function renderExamCards() {
           el("span", { "aria-hidden": "true", text: "|" }),
           el("span", { text: `${exam.durationMinutes || LIMITS.DEFAULT_DURATION_MIN} min` })
         ),
-        el("div", { class: "exam-card-foot" }, statusNode, actionNode)
+        el("div", { class: "exam-card-foot", style: { display: "flex", flexWrap: "nowrap", alignItems: "center", justifyContent: "space-between", gap: "12px" } }, statusNode, actionNode
       );
     })
   );
