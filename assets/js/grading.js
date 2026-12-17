@@ -34,132 +34,36 @@ function resolveAnswerKey(rawAnswer, displayedOrder) {
  * }} params
  */
 export function gradeAttempt({ attempt, questions = [], keys = new Map(), exam = null }) {
-  const order = Array.isArray(attempt?.order) && attempt.order.length
-    ? attempt.order.map(String)
-    : questions.map((q) => String(q.id));
-
+  const order = Array.isArray(attempt?.order) && attempt.order.length ? attempt.order.map(String) : questions.map((q) => String(q.id));
   const fallbackMarks = getExamMarks(exam || { totalQuestions: order.length });
-  const marksPerQuestionMilli = Number.isInteger(attempt?.marksPerQuestionMilli)
-    ? attempt.marksPerQuestionMilli
-    : fallbackMarks.marksPerQuestionMilli;
-  const negativeMarkingMilli = Number.isInteger(attempt?.negativeMarkingMilli)
-    ? attempt.negativeMarkingMilli
-    : fallbackMarks.negativeMarkingMilli;
-  const totalMarksMilli = Number.isInteger(attempt?.totalMarksMilli)
-    ? attempt.totalMarksMilli
-    : order.length * marksPerQuestionMilli;
-
-  const qMap = new Map(questions.map((q) => [String(q.id), q]));
-  const prevSnapMap = new Map(
-    (Array.isArray(attempt?.questionsSnapshot) ? attempt.questionsSnapshot : []).map((s) => [String(s.id), s])
-  );
+  const marksPerQuestionMilli = Number.isInteger(attempt?.marksPerQuestionMilli) ? attempt.marksPerQuestionMilli : fallbackMarks.marksPerQuestionMilli;
+  const negativeMarkingMilli = Number.isInteger(attempt?.negativeMarkingMilli) ? attempt.negativeMarkingMilli : fallbackMarks.negativeMarkingMilli;
+  const totalMarksMilli = Number.isInteger(attempt?.totalMarksMilli) ? attempt.totalMarksMilli : order.length * marksPerQuestionMilli;
   const readKey = (qid) => (keys instanceof Map ? keys.get(qid) : keys?.[qid]) || null;
-
-  let correct = 0;
-  let wrong = 0;
-  let skipped = 0;
-  /** @type {Record<string, { correct: boolean }>} */
-  const results = {};
-  /** @type {Record<string, { total: number, correct: number, wrong: number, skipped: number }>} */
+  let correct = 0, wrong = 0, skipped = 0;
   const subjectBreakdown = {};
-  const questionsSnapshot = [];
-
   for (const qid of order) {
-    const q = qMap.get(qid);
+    const q = questions.find((item) => String(item.id) === qid) || null;
     const k = readKey(qid);
-    const prev = prevSnapMap.get(qid);
-
-    const rawDisplay = attempt?.optionMap?.[qid];
-    const displayedOrder =
-      Array.isArray(rawDisplay) && rawDisplay.length === 4 && rawDisplay.every((c) => OPTION_KEYS.includes(c))
-        ? rawDisplay
-        : [...OPTION_KEYS];
-
+    const displayedOrder = Array.isArray(attempt?.optionMap?.[qid]) ? attempt.optionMap[qid] : [...OPTION_KEYS];
     const userAnswer = resolveAnswerKey(attempt?.answers?.[qid], displayedOrder);
-    const deletedAfterStart = !q || !k;
-
-    const correctAnswer = k?.answer && OPTION_KEYS.includes(String(k.answer).toUpperCase())
-      ? String(k.answer).toUpperCase()
-      : prev?.correctAnswer && OPTION_KEYS.includes(String(prev.correctAnswer).toUpperCase())
-        ? String(prev.correctAnswer).toUpperCase()
-        : null;
-
-    const subject = String(
-      q?.subject || prev?.subject || exam?.subject || attempt?.examSubject || "General"
-    ).slice(0, LIMITS.MAX_SUBJECT);
-
-    if (!subjectBreakdown[subject]) {
-      subjectBreakdown[subject] = { total: 0, correct: 0, wrong: 0, skipped: 0 };
-    }
+    const correctAnswer = k?.answer && OPTION_KEYS.includes(String(k.answer).toUpperCase()) ? String(k.answer).toUpperCase() : null;
+    const subject = String(q?.subject || exam?.subject || attempt?.examSubject || "General").slice(0, LIMITS.MAX_SUBJECT);
+    if (!subjectBreakdown[subject]) subjectBreakdown[subject] = { total: 0, correct: 0, wrong: 0, skipped: 0 };
     subjectBreakdown[subject].total += 1;
-
-    let isCorrect = false;
-    if (!correctAnswer || !userAnswer) {
-      skipped += 1;
-      subjectBreakdown[subject].skipped += 1;
-    } else if (userAnswer === correctAnswer) {
-      isCorrect = true;
-      correct += 1;
-      subjectBreakdown[subject].correct += 1;
-    } else {
-      wrong += 1;
-      subjectBreakdown[subject].wrong += 1;
-    }
-
-    results[qid] = { correct: isCorrect };
-
-    const optionsInOrder = q
-      ? displayedOrder.map((key) => ({ key, text: String(q.options?.[key] ?? "") }))
-      : Array.isArray(prev?.optionsInOrder)
-        ? prev.optionsInOrder
-        : displayedOrder.map((key) => ({ key, text: "" }));
-
-    const snapItem = {
-      id: qid,
-      question: q ? String(q.question || "") : String(prev?.question || "Question removed after exam started."),
-      image: q ? q.image || null : prev?.image || null,
-      subject,
-      optionsInOrder,
-      correctAnswer,
-      userAnswer,
-      isCorrect,
-      explanation: k ? String(k.explanation || "") : String(prev?.explanation || ""),
-    };
-    if (deletedAfterStart) {
-      snapItem.deletedAfterStart = true;
-    }
-    questionsSnapshot.push(snapItem);
+    if (!correctAnswer || !userAnswer) { skipped += 1; subjectBreakdown[subject].skipped += 1; }
+    else if (userAnswer === correctAnswer) { correct += 1; subjectBreakdown[subject].correct += 1; }
+    else { wrong += 1; subjectBreakdown[subject].wrong += 1; }
   }
-
   const rawExamMilli = correct * marksPerQuestionMilli - wrong * negativeMarkingMilli;
   const examMarksMilli = Math.max(0, rawExamMilli);
-
-  const rawGpaMilli = Number.isInteger(attempt?.gpaSnapshot?.gpaMarksMilli)
-    ? attempt.gpaSnapshot.gpaMarksMilli
-    : Math.round(Number(attempt?.gpaSnapshot?.gpaMarks || 0) * 1000);
+  const rawGpaMilli = Number.isInteger(attempt?.gpaSnapshot?.gpaMarksMilli) ? attempt.gpaSnapshot.gpaMarksMilli : Math.round(Number(attempt?.gpaSnapshot?.gpaMarks || 0) * 1000);
   const gpaMarksMilli = Math.max(0, Math.min(LIMITS.MAX_GPA_MILLI, rawGpaMilli));
-
   const totalScoreMilli = examMarksMilli + gpaMarksMilli;
   const maxTotalMilli = totalMarksMilli + LIMITS.MAX_GPA_MILLI;
   const attempted = correct + wrong;
   const accuracy = attempted > 0 ? Math.round((correct * 1000) / attempted) / 10 : 0;
-
-  return {
-    correct,
-    wrong,
-    skipped,
-    rawExamMilli,
-    examMarksMilli,
-    gpaMarksMilli,
-    totalScoreMilli,
-    maxTotalMilli,
-    accuracy,
-    results,
-    subjectBreakdown,
-    questionsSnapshot,
-    verified: false,
-    scoreMismatch: false,
-  };
+  return { correct, wrong, skipped, rawExamMilli, examMarksMilli, gpaMarksMilli, totalScoreMilli, maxTotalMilli, accuracy, subjectBreakdown, verified: false, scoreMismatch: false };
 }
 
 /**
