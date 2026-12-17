@@ -21,7 +21,7 @@ import {
   listUserAttempts,
   saveStudentGpa,
   subscribePublishedExams,
-} from "./db.js?v=20261217-best-attempts-v2";
+} from "./db.js?v=20261217-best-attempts-v3";
 import { performSignOut, watchAuth } from "./guard.js";
 import { cacheClear, clearAuthHint, sessionCacheGet } from "./state.js";
 import {
