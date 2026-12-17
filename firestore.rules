@@ -420,12 +420,12 @@ service cloud.firestore {
         d.keys().hasAll([
           'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
-          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptId', 'lastAttemptId'
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptNumber', 'bestAttemptId', 'lastAttemptId'
         ]) &&
         d.keys().hasOnly([
           'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
-          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptId', 'lastAttemptId'
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptNumber', 'bestAttemptId', 'lastAttemptId'
         ]) &&
         d.uid == uid &&
         d.examId == examId &&
@@ -443,7 +443,7 @@ service cloud.firestore {
         d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
         d.verified is bool &&
         d.submittedAt is timestamp &&
-        d.gradedAt == request.time && d.attemptCount is int && d.attemptCount >= 1 && d.attemptCount <= 10000 && d.bestAttemptId is string && isValidId(d.bestAttemptId) && d.lastAttemptId is string && isValidId(d.lastAttemptId);
+        d.gradedAt == request.time && d.attemptCount is int && d.attemptCount >= 1 && d.attemptCount <= 10000 && d.bestAttemptNumber is int && d.bestAttemptNumber >= 1 && d.bestAttemptNumber <= d.attemptCount && d.bestAttemptId is string && isValidId(d.bestAttemptId) && d.lastAttemptId is string && isValidId(d.lastAttemptId);
     }
 
     function matchesGradedAttempt(d, examId, uid) {
