@@ -200,42 +200,60 @@ function renderSubjectBreakdown(breakdown) {
 }
 
 async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin }) {
-  let lastErr = null;
-  for (let i = 0; i < 3; i += 1) {
-    try {
-      const [exam, keys] = await Promise.all([
-        getExam(examId).catch(() => null),
-        getExamKeys(examId),
-      ]);
-      const remoteQuestions = await getExamQuestions(examId, exam).catch(() => []);
-      const questions = remoteQuestions.length ? remoteQuestions : loadCachedQuestions(examId) || [];
-      const grade = gradeAttempt({ attempt, questions, keys, exam });
-      const lbPayload = buildLeaderboardPayload(
-        attempt,
-        grade,
-        targetUid === user.uid ? user.photoURL : null
-      );
+  // Fetch protected answer keys only after submission, then calculate locally.
+  const [exam, keys] = await Promise.all([
+    getExam(examId).catch(() => null),
+    getExamKeys(examId),
+  ]);
+  const remoteQuestions = await getExamQuestions(examId, exam).catch(() => []);
+  const questions = remoteQuestions.length ? remoteQuestions : loadCachedQuestions(examId) || [];
+  const grade = gradeAttempt({ attempt, questions, keys, exam });
+  const gradedAttempt = { ...attempt, ...grade, gradedAt: new Date() };
+  const lbPayload = buildLeaderboardPayload(
+    attempt,
+    grade,
+    targetUid === user.uid ? user.photoURL : null
+  );
 
-      if (isAdmin) {
-        await adminSaveVerifiedGrade(examId, targetUid, { ...grade, verified: true }, lbPayload);
-        clearPendingBackup(attempt.id);
-        return { ...attempt, ...grade, verified: true, gradedAt: new Date() };
-      }
-
-      await saveAttemptGradeOnce(examId, targetUid, grade);
+  // Persist independently; never hold the student's visible score behind a write.
+  (async () => {
+    let lastErr = null;
+    for (let i = 0; i < 3; i += 1) {
       try {
-        await createLeaderboardEntryOnce(examId, targetUid, lbPayload);
-      } catch {
-        // Entry may already exist; ignore duplicate write
+        if (isAdmin) {
+          await adminSaveVerifiedGrade(examId, targetUid, { ...grade, verified: true }, lbPayload);
+        } else {
+          await saveAttemptGradeOnce(examId, targetUid, grade);
+          try {
+            await createLeaderboardEntryOnce(examId, targetUid, lbPayload);
+          } catch {
+            // Ignore duplicate leaderboard entries; the attempt grade is already saved.
+          }
+        }
+        clearPendingBackup(attempt.id);
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (i < 2) await sleep(1000 * Math.pow(2, i));
       }
-      clearPendingBackup(attempt.id);
-      return { ...attempt, ...grade, gradedAt: new Date() };
-    } catch (err) {
-      lastErr = err;
-      if (i < 2) await sleep(1000 * Math.pow(2, i));
     }
-  }
-  throw lastErr;
+    renderSyncError(
+      `Your score is calculated and shown, but Firebase could not save the grade: ${formatError(lastErr)}`,
+      attempt,
+      async () => {
+        try {
+          await finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin });
+          toast("Grade save retry started.", "info");
+        } catch (err) {
+          renderSyncError(`Could not recalculate the grade: ${formatError(err)}`, attempt, () =>
+            finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin })
+          );
+        }
+      }
+    );
+  })();
+
+  return gradedAttempt;
 }
 
 function renderSyncError(message, attempt, onRetry) {
