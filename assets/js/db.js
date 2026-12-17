@@ -48,7 +48,7 @@ import {
   sanitizeName,
   sanitizeRepoQuestionsPath,
   toMillis,
-} from "./utils.js";
+} from "./utils.js?v=20261217-retakes";
 
 const LOGIN_TOUCH_TTL_MS = 10 * 60 * 1000;
 const PROFILE_CACHE_TTL_MS = 3 * 60 * 1000;
