@@ -55,7 +55,7 @@ function formatAttemptDateTime(value) {
   return new Intl.DateTimeFormat("en-GB", {
     day: "2-digit", month: "short", year: "numeric",
     hour: "numeric", minute: "2-digit", hour12: true,
-  }).format(date).replace(",", " ·");
+  }).format(date).replace(/\\b(am|pm)\\b/gi, (part) => part.toUpperCase()).replace(",", " ·");
 }
 
 function loadCachedQuestions(examId) {
