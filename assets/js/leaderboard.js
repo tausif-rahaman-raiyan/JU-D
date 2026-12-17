@@ -457,8 +457,8 @@ function setScope(scope) {
   const select = $("examSelect");
   const categorySelect = $("categorySelect");
   categorySelect.hidden = false;
+  select.hidden = getFilteredExams().length === 0;
   if (scope === "exam") {
-    select.hidden = getFilteredExams().length === 0;
     if (state.selectedExamId) {
       loadPerExam(state.selectedExamId);
     } else {
@@ -536,7 +536,7 @@ function wireControlsOnce() {
     const url = new URL(location.href);
     url.searchParams.set("exam", select.value);
     history.replaceState(null, "", url.toString());
-    if (state.scope === "exam") loadPerExam(state.selectedExamId);
+    setScope("exam");
   });
 }
 
