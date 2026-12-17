@@ -872,10 +872,49 @@ async function handleSubmit(autoSubmitted = false) {
   cleanupSession();
   try { localStorage.removeItem(`jud_draft_${state.attempt.id}`); } catch { /* ignore */ }
 
-  // Do not wait for answer-key reads or grade writes here. The result page
-  // calculates locally first and persists the grade in the background.
+  // Grade immediately after the submission is confirmed. This keeps newly
+  // submitted attempts from appearing as "Pending grade" on the home page.
+  // If a transient read/write failure occurs, the result page will retry using
+  // the same explicit attempt ID and the locally saved pending-grade backup.
+  const submittedAttempt = {
+    ...state.attempt,
+    ...payload,
+    status: "submitted",
+    submittedAt: new Date(),
+  };
+  try {
+    const keys = await getExamKeys(state.examId);
+    if (!(keys instanceof Map) || keys.size === 0) {
+      throw new Error("No answer key was found for this exam. The submission is saved; grading will retry on the result page.");
+    }
+    const grade = gradeAttempt({
+      attempt: submittedAttempt,
+      questions: state.questions,
+      keys,
+      exam: state.exam,
+    });
+    if (state.isAdmin) {
+      const leaderboardPayload = buildLeaderboardPayload(submittedAttempt, { ...grade, verified: true }, state.user.photoURL || null);
+      await adminSaveVerifiedGrade(
+        state.examId,
+        state.user.uid,
+        { ...grade, verified: true },
+        leaderboardPayload,
+        state.attempt.id
+      );
+    } else {
+      await saveAttemptGradeOnce(state.examId, state.user.uid, grade, state.attempt.id);
+    }
+    try { localStorage.removeItem(`jud_pending_grade_${state.attempt.id}`); } catch { /* ignore */ }
+  } catch (gradeError) {
+    // Submission remains final. Result page performs its own retry and shows a
+    // clear retry action if Firebase still rejects the grade write.
+    console.warn("Immediate grading could not be completed; result page will retry:", gradeError);
+  }
 
-  location.replace(`./result.html?exam=${encodeURIComponent(state.examId)}`);
+  location.replace(
+    `./result.html?exam=${encodeURIComponent(state.examId)}&attempt=${encodeURIComponent(state.attempt.id)}`
+  );
 }
 
 function onBeforeUnload(e) {
