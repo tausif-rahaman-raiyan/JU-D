@@ -766,7 +766,7 @@ function renderExams() {
                         ? canAutoDelete
                           ? `Delete "${exam.title}" from Firebase and automatically remove data/exams/${exam.id}.json from GitHub? Existing student attempts keep their saved snapshots and scores.`
                           : `Delete "${exam.title}" metadata and answer keys from Firebase? Remember to also remove data/exams/${exam.id}.json from your GitHub repository if you no longer need it. Existing student attempts keep their saved snapshots and scores.`
-                        : `Delete "${exam.title}" and its question bank? Existing student attempts keep their saved questionsSnapshot and scores.`,
+                        : `Delete "${exam.title}" and its question bank? Existing student attempts keep their saved answers and scores.`,
                       confirmLabel: "Delete exam",
                       danger: true,
                     });
