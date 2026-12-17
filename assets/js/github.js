@@ -687,8 +687,20 @@ export async function localizeQuestionImages(examId, questions) {
   for (const q of questions) {
     const next = { ...q, options: { ...(q.options || {}) } };
     next.question = await replaceImageRefs(next.question);
-    for (const key of ["A", "B", "C", "D"]) next.options[key] = await replaceImageRefs(next.options[key]);
+    for (const key of ["A", "B", "C", "D"]) {
+      next.options[key] = await replaceImageRefs(next.options[key]);
+    }
     if (next.image) next.image = await uploadImage(next.image);
+    if (Array.isArray(next.images)) {
+      next.images = await Promise.all(next.images.map((url) => uploadImage(url)));
+    }
+    if (next.optionImages && typeof next.optionImages === "object") {
+      next.optionImages = { ...next.optionImages };
+      for (const key of ["A", "B", "C", "D"]) {
+        const refs = Array.isArray(next.optionImages[key]) ? next.optionImages[key] : [];
+        next.optionImages[key] = await Promise.all(refs.map((url) => uploadImage(url)));
+      }
+    }
     output.push(next);
   }
   return output;
