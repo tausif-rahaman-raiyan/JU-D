@@ -569,7 +569,7 @@ function renderExamCards() {
           el("span", { "aria-hidden": "true", text: "|" }),
           el("span", { text: `${exam.durationMinutes || LIMITS.DEFAULT_DURATION_MIN} min` })
         ),
-        el("div", { class: "exam-card-foot", style: { display: "flex", flexWrap: "nowrap", alignItems: "center", justifyContent: "space-between", gap: "12px" } }, statusNode, actionNode
+        el("div", { class: "exam-card-foot", style: { display: "flex", flexWrap: "nowrap", alignItems: "center", justifyContent: "space-between", gap: "12px" } }, statusNode, actionNode)
       );
     })
   );
