@@ -299,7 +299,7 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
             };
             const bestPayload = buildLeaderboardPayload(bestAttempt, bestGrade, targetUid === user.uid ? user.photoURL : null);
             bestPayload.attemptCount = Math.max(1, scoredAttempts.length);
-            await createLeaderboardEntryOnce(examId, targetUid, bestPayload, attempt.id);
+            await createLeaderboardEntryOnce(examId, targetUid, bestPayload, attempt.id, bestAttempt.id || attempt.id);
           } catch {
             // Ignore duplicate leaderboard entries; the attempt grade is already saved.
           }
