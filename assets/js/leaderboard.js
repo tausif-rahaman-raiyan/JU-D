@@ -3,7 +3,7 @@
  * Supports per-exam rankings and aggregated overall rankings across published exams.
  * Order: total score desc -> time taken asc -> submittedAt asc.
  */
-import { getExamLeaderboard, listPublishedExams } from "./db.js";
+import { getExamLeaderboard, listPublishedExams } from "./db.js?v=20261217-best-attempts";
 import { performSignOut, watchAuth } from "./guard.js";
 import { cacheClear, sessionCacheGet } from "./state.js";
 import {
@@ -23,7 +23,7 @@ import {
   formatMilli,
   isValidDocId,
   sanitizeName,
-} from "./utils.js";
+} from "./utils.js?v=20261217-global-12h";
 
 const MAX_OVERALL_EXAMS = 25;
 
@@ -170,6 +170,7 @@ function renderPerExamRows(examId, rows) {
           el("td", { class: "mono tnum", text: `${formatMilli(row.gpaMarksMilli || 0, 2)} / 10` }),
           el("td", { class: "mono tnum font-semibold", text: `${formatMilli(row.totalScoreMilli || 0, 2)} / ${formatMilli(maxTotal)}` }),
           el("td", { class: "mono tnum text-xs muted", text: `${row.correct || 0} / ${row.wrong || 0}` }),
+          el("td", { class: "mono tnum", text: String(Math.max(1, Number(row.attemptCount || 1))) }),
           el("td", { class: "mono tnum text-xs", text: formatDuration(row.timeTakenSeconds || 0) }),
           el(
             "td",
@@ -202,6 +203,7 @@ function renderPerExamRows(examId, rows) {
               el("th", { text: "GPA" }),
               el("th", { text: "Total" }),
               el("th", { text: "C / W" }),
+              el("th", { text: "Attempts" }),
               el("th", { text: "Time" }),
               el("th", { text: "Status" })
             )
