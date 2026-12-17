@@ -33,7 +33,7 @@ async function loadHomeExams(){
 }function gpaSetup(){
  let root=$("gpaSetup");if(root)return;
  root=document.createElement("section");root.id="gpaSetup";root.className="card auth";
- root.innerHTML="<h2>Complete your academic profile</h2><p>Enter your GPA (0.00–5.00) before starting your first exam. You can still browse the home page.</p><form id=\"gpaForm\"><label>GPA<input id=\"gpaValue\" type=\"number\" min=\"0\" max=\"5\" step=\"0.01\" required></label><button class=\"primary\">Save GPA</button><p id=\"gpaMsg\"></p></form>";
+ root.innerHTML=`<h2>Complete your academic profile</h2><p>Enter your GPA (0.00–5.00) before starting your first exam. You can still browse the home page.</p><form id="gpaForm"><label>GPA<input id="gpaValue" type="number" min="0" max="5" step="0.01" required></label><button class="primary">Save GPA</button><p id="gpaMsg"></p></form>`;
  const main=document.querySelector("main");main.insertBefore(root,main.querySelector("#exams")||main.firstChild);
  $("gpaForm").onsubmit=async e=>{e.preventDefault();let g=Number($("gpaValue").value);if(!Number.isFinite(g)||g<0||g>5){$("gpaMsg").textContent="Enter a GPA between 0 and 5.";return}
  try{await updateDoc(doc(db,"users",user.uid),{gpa:g,lastLoginAt:serverTimestamp()});profile={...profile,gpa:g};root.remove();say("GPA saved. You can now start an exam.");}
