@@ -21,7 +21,7 @@ import {
   resetStudentAttempt,
   saveExamWithQuestions,
   setExamStatus,
-} from "./db.js";
+} from "./db.js?v=20261217-retakes";
 import {
   connectGitHubWithFirebase,
   deleteRepoExamFile,
@@ -71,7 +71,7 @@ import {
   toDatetimeLocalValue,
   toMilli,
   toMillis,
-} from "./utils.js";
+} from "./utils.js?v=20261217-retakes";
 import { buildTemplateJson, parseAndValidateJsonText, validateQuestions } from "./validator.js";
 
 function createBlankEditor() {
