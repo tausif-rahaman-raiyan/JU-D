@@ -15,7 +15,7 @@ import {
   getExamLeaderboard,
   getExamQuestions,
   saveAttemptGradeOnce,
-} from "./db.js?v=20261217-submitted-key-marker-v1";
+} from "./db.js?v=20261217-submitted-key-marker-v2";
 import { buildLeaderboardPayload, gradeAttempt, hasScoreMismatch } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import {
