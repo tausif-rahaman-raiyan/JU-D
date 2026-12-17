@@ -54,7 +54,7 @@ import {
   sanitizeCommitSha,
   sanitizeHttpUrl,
   toMillis,
-} from "./utils.js?v=20261217-retakes";
+} from "./utils.js?v=20261217-global-12h";
 
 // Start downloading repo-hosted questions immediately in parallel with Firebase auth.
 const initialUrlExamId = (new URLSearchParams(location.search).get("exam") || "").trim();
