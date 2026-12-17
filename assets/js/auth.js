@@ -411,6 +411,7 @@ function promptGpa(required) {
 
 function renderGpaSummary() {
   const bar = $("gpaSummaryBar");
+  if (!bar) return;
   const editBtn = $("editGpaBtn");
   // Keep GPA actions inside the GPA summary card rather than in the page heading.
   if (editBtn) editBtn.hidden = true;
