@@ -394,7 +394,7 @@ service cloud.firestore {
       return 'totalMarksMilli' in existing() && d.diff(existing()).affectedKeys().hasOnly([
           'correct', 'wrong', 'skipped', 'rawExamMilli', 'examMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'accuracy',
-          'results', 'subjectBreakdown', 'questionsSnapshot', 'verified',
+          'subjectBreakdown', 'verified',
           'scoreMismatch', 'gradedAt', 'updatedAt'
         ]) &&
         d.correct is int && d.correct >= 0 && d.correct <= 500 &&
@@ -407,10 +407,7 @@ service cloud.firestore {
         d.totalScoreMilli is int && d.totalScoreMilli == d.examMarksMilli + d.gpaMarksMilli &&
         d.maxTotalMilli == examMax + 10000 &&
         d.accuracy is number && d.accuracy >= 0 && d.accuracy <= 100 &&
-        d.results is map && d.results.size() <= 500 &&
         d.subjectBreakdown is map && d.subjectBreakdown.size() <= 50 &&
-        d.questionsSnapshot is list && d.questionsSnapshot.size() <= 500 &&
-        (d.questionsSnapshot.size() == 0 || d.questionsSnapshot[0] is map) &&
         d.verified is bool && (!isStudent || d.verified == false) &&
         d.scoreMismatch is bool && (!isStudent || d.scoreMismatch == false) &&
         d.gradedAt == request.time &&
