@@ -1,12 +1,5 @@
 {
-  "name": "ju-d-grading-functions",
+  "name": "ju-d-no-functions",
   "private": true,
-  "engines": {
-    "node": "20"
-  },
-  "main": "index.js",
-  "dependencies": {
-    "firebase-admin": "^13.0.0",
-    "firebase-functions": "^6.0.1"
-  }
+  "description": "Cloud Functions disabled for Firebase Spark."
 }
