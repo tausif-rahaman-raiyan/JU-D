@@ -420,12 +420,12 @@ service cloud.firestore {
         d.keys().hasAll([
           'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
-          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptId', 'lastAttemptId'
         ]) &&
         d.keys().hasOnly([
           'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
-          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptId', 'lastAttemptId'
         ]) &&
         d.uid == uid &&
         d.examId == examId &&
@@ -443,22 +443,13 @@ service cloud.firestore {
         d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
         d.verified is bool &&
         d.submittedAt is timestamp &&
-        d.gradedAt == request.time;
+        d.gradedAt == request.time && d.attemptCount is int && d.attemptCount >= 1 && d.attemptCount <= 10000 && d.bestAttemptId is string && isValidId(d.bestAttemptId) && d.lastAttemptId is string && isValidId(d.lastAttemptId);
     }
 
     function matchesGradedAttempt(d, examId, uid) {
-      let att = get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data;
-      return hasSubmittedAttempt(examId, uid) &&
-        'gradedAt' in att &&
-        d.name == att.name &&
-        d.timeTakenSeconds == att.timeTakenSeconds &&
-        d.examMarksMilli == att.examMarksMilli &&
-        d.gpaMarksMilli == att.gpaMarksMilli &&
-        d.totalScoreMilli == att.totalScoreMilli &&
-        d.maxTotalMilli == att.maxTotalMilli &&
-        d.correct == att.correct &&
-        d.wrong == att.wrong &&
-        d.skipped == att.skipped;
+      let best = get(/databases/$(database)/documents/attempts/$(d.bestAttemptId)).data;
+      let last = get(/databases/$(database)/documents/attempts/$(d.lastAttemptId)).data;
+      return best.uid == uid && best.examId == examId && best.status == 'submitted' && 'gradedAt' in best && last.uid == uid && last.examId == examId && last.status == 'submitted' && 'gradedAt' in last && d.name == best.name && d.timeTakenSeconds == best.timeTakenSeconds && d.examMarksMilli == best.examMarksMilli && d.gpaMarksMilli == best.gpaMarksMilli && d.totalScoreMilli == best.totalScoreMilli && d.maxTotalMilli == best.maxTotalMilli && d.correct == best.correct && d.wrong == best.wrong && d.skipped == best.skipped;
     }
 
     match /users/{uid} {
@@ -607,12 +598,10 @@ service cloud.firestore {
       allow update: if (
         isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
       ) || (
-        isOwner(uid) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL']) &&
-        incoming().name is string &&
-        incoming().name.size() >= 1 &&
-        incoming().name.size() <= 120 &&
-        (incoming().photoURL == null || isValidUrl(incoming().photoURL))
+        isOwner(uid) && isPublishedExam(examId) &&
+        isValidLeaderboardEntry(incoming(), examId, uid) &&
+        matchesGradedAttempt(incoming(), examId, uid) &&
+        incoming().attemptCount == (('attemptCount' in existing()) ? existing().attemptCount : 1) + 1
       );
       allow delete: if isAdmin();
     }
