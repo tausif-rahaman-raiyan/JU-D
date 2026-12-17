@@ -295,45 +295,50 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
     targetUid === user.uid ? user.photoURL : null
   );
 
-  // Persist independently; never hold the student's visible score behind a write.
-  (async () => {
-    let lastErr = null;
-    for (let i = 0; i < 3; i += 1) {
+  // Persist the grade before treating the attempt as completed. Previously this
+  // ran in a detached background task, so the home page could remain at
+  // "Pending grade" even after the result screen had displayed a calculated score.
+  let lastErr = null;
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      if (isAdmin) {
+        await adminSaveVerifiedGrade(examId, targetUid, { ...grade, verified: true }, lbPayload, attempt.id);
+      } else {
+        await saveAttemptGradeOnce(examId, targetUid, grade, attempt.id);
+      }
+      clearPendingBackup(attempt.id);
+      const syncBanner = $("syncErrorBanner");
+      if (syncBanner) syncBanner.hidden = true;
+
+      // Leaderboard synchronization is separate from grading: a leaderboard
+      // sync failure must never turn a successfully saved grade back to pending.
       try {
-        if (isAdmin) {
-          await adminSaveVerifiedGrade(examId, targetUid, { ...grade, verified: true }, lbPayload, attempt.id);
-        } else {
-          await saveAttemptGradeOnce(examId, targetUid, grade, attempt.id);
-          try {
-            await syncLeaderboardFromHistory({ ...attempt, ...grade, status: "submitted" }, targetUid, user);
-          } catch {
-            // Ignore duplicate leaderboard entries; the attempt grade is already saved.
-          }
-        }
-        clearPendingBackup(attempt.id);
-        const syncBanner = $("syncErrorBanner");
-        if (syncBanner) syncBanner.hidden = true;
-        return;
+        await syncLeaderboardFromHistory({ ...attempt, ...grade, status: "submitted", gradedAt: new Date() }, targetUid, user);
+      } catch {
+        // The saved result remains valid; leaderboard can be synchronized on the next result visit.
+      }
+      return gradedAttempt;
+    } catch (err) {
+      lastErr = err;
+      if (i < 2) await sleep(1000 * Math.pow(2, i));
+    }
+  }
+
+  renderSyncError(
+    `Your answers are safely submitted, but Firebase could not save the grade: ${formatError(lastErr)}`,
+    attempt,
+    async () => {
+      try {
+        const retried = await finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin });
+        renderGradedResult({ attempt: retried, isAdmin, viewingOther: targetUid !== user.uid, user });
       } catch (err) {
-        lastErr = err;
-        if (i < 2) await sleep(1000 * Math.pow(2, i));
+        renderSyncError(`Could not save the grade: ${formatError(err)}`, attempt, () =>
+          finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin })
+        );
       }
     }
-    renderSyncError(
-      `Your score is calculated and shown, but Firebase could not save the grade: ${formatError(lastErr)}`,
-      attempt,
-      async () => {
-        try {
-          await finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin });
-          toast("Grade save retry started.", "info");
-        } catch (err) {
-          renderSyncError(`Could not recalculate the grade: ${formatError(err)}`, attempt, () =>
-            finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmin })
-          );
-        }
-      }
-    );
-  })();
+  );
+  throw lastErr || new Error("Grade could not be saved.");
 
   return gradedAttempt;
 }
