@@ -701,6 +701,8 @@ export function buildPublicRepoPayload(examId, meta, questions) {
         D: String(q.options.D).trim().slice(0, LIMITS.MAX_OPTION),
       },
       image: sanitizeHttpUrl(q.image) || null,
+      images: Array.isArray(q.images) ? q.images.map(sanitizeHttpUrl).filter(Boolean) : [],
+      optionImages: Object.fromEntries(["A", "B", "C", "D"].map((key) => [key, (Array.isArray(q.optionImages?.[key]) ? q.optionImages[key] : []).map(sanitizeHttpUrl).filter(Boolean)])),
       order: idx,
     })),
   };
