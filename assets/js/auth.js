@@ -441,7 +441,7 @@ function renderGpaSummary() {
   }
 
   const g = currentProfile.gpa;
-  const locked = Boolean(currentProfile.attemptsStarted);
+  const locked = false;
   bar.hidden = false;
   bar.replaceChildren(
     el(
@@ -453,11 +453,11 @@ function renderGpaSummary() {
     ),
     el("span", {
       class: locked ? "chip-static" : "chip-static chip-success",
-      text: locked ? "Locked after first attempt" : "Editable until first exam",
+      text: "Editable anytime",
     })
   );
 
-  if (!locked || currentIsAdmin) {
+  if (true) {
     editBtn.hidden = false;
     editBtn.textContent = "Update GPA";
     editBtn.onclick = () => promptGpa(false);
