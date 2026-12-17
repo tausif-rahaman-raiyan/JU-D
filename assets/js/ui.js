@@ -319,7 +319,7 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
   const brand = el(
     "a",
     { class: "brand", href: isAdmin ? "./admin.html" : "./index.html" },
-    el("span", { class: "brand-mark", "aria-hidden": "true", text: "JD" }),
+    el("img", { class: "brand-mark-img", src: "./assets/images/jud-logo.svg", alt: "" }),
     el("span", { text: "JU-D Exam Portal" })
   );
 
@@ -987,3 +987,16 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
   );
   renderList();
 }
+
+(function ensureJudBranding(){
+ const logo="./assets/images/jud-logo.svg";
+ if(!document.querySelector('link[rel="icon"]')){const l=document.createElement("link");l.rel="icon";l.type="image/svg+xml";l.href=logo;document.head.appendChild(l);}
+ const mark=document.querySelector(".auth-hero-mark");
+ if(mark){const img=document.createElement("img");img.className="auth-hero-mark-img";img.src=logo;img.alt="";img.setAttribute("aria-hidden","true");mark.replaceWith(img);}
+ if(!document.querySelector(".site-footer")){
+  const f=document.createElement("footer");f.className="site-footer";
+  f.innerHTML='<div class="site-footer-inner"><div class="footer-socials"><a class="footer-social-link" href="https://github.com/tausif-rahaman-raiyan" target="_blank" rel="noopener noreferrer"><img src="https://cdn-icons-png.flaticon.com/512/733/733553.png" alt=""><span>GitHub</span></a><a class="footer-social-link" href="https://www.instagram.com/tausifrahamanraiyan/" target="_blank" rel="noopener noreferrer"><img src="https://cdn-icons-png.flaticon.com/512/174/174855.png" alt=""><span>Instagram</span></a></div><p class="footer-copy">© 2026 Tausif Rahaman Raiyan. All Rights Reserved.</p><p class="footer-suggestion">For any suggestion — <a href="https://forms.gle/dVK1b66hMPAYAQqB6" target="_blank" rel="noopener noreferrer">Share your feedback</a></p></div>';
+  document.body.appendChild(f);
+ }
+ const s=document.createElement("style");s.textContent='.brand-mark-img{width:36px;height:36px;object-fit:contain;flex:0 0 auto;border-radius:8px;background:#050505}.auth-hero-mark-img{width:76px;height:76px;object-fit:contain;display:block;border-radius:12px;background:#050505}.site-footer{margin-top:clamp(40px,7vw,88px);border-top:1px solid var(--border);background:var(--surface);padding:28px 16px calc(24px + env(safe-area-inset-bottom))}.site-footer-inner{width:min(var(--container-max),100%);margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}.footer-socials{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}.footer-social-link{display:inline-flex;align-items:center;gap:8px;color:var(--text);font-size:var(--text-sm);font-weight:600}.footer-social-link:hover{color:var(--primary);text-decoration:none}.footer-social-link img{width:21px;height:21px;object-fit:contain}.footer-copy,.footer-suggestion{font-size:var(--text-xs);color:var(--text-muted)}.footer-suggestion a{font-weight:600;text-decoration:underline;text-underline-offset:3px}';document.head.appendChild(s);
+})();
