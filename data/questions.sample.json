@@ -10,7 +10,9 @@
     "negativeMarking": 0.20,
     "oneTimeOnly": true,
     "instructions": [
-      "Each correct answer earns 1.125 marks and each wrong answer deducts 0.20 marks.",
+      "Each correct answer earns 1.125 marks.",
+      "Each wrong answer deducts 0.20 marks.",
+      "Skipped answers award 0 marks.",
       "You have only one attempt. The timer cannot be paused once started.",
       "Your answers are auto-saved continuously."
     ]
