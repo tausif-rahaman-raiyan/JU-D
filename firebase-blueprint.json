@@ -117,7 +117,7 @@
         },
         "negativeMarkingMilli": {
           "type": "integer",
-          "description": "Penalty per wrong answer in integer milli-marks (default 250 = 0.25)."
+          "description": "Penalty per wrong answer in integer milli-marks (default 200 = 0.20)."
         },
         "negativeMarking": {
           "type": "number",
