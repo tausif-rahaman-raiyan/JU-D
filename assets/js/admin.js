@@ -759,30 +759,32 @@ function renderExams() {
                   class: "btn btn-danger-soft btn-sm",
                   onClick: async () => {
                     const isRepoExam = exam.questionSource === "repo";
-                    const githubReady = isGitHubReady();
                     const ok = await confirmModal({
                       title: "Delete this exam?",
-                      message: isRepoExam
-                        ? githubReady
-                          ? `Delete "${exam.title}" from Firebase and remove data/exams/${exam.id}.json from GitHub? Existing student attempts keep their saved answers and scores.`
-                          : `GitHub is not connected. Connect GitHub first so this action can remove BOTH the Firebase exam and data/exams/${exam.id}.json from the repository. No data will be deleted until GitHub is connected.`
-                        : `Delete "${exam.title}" and its Firebase question bank? If a matching GitHub JSON file exists and GitHub is connected, it will also be removed.`,
+                      message: `Delete "${exam.title}" from Firebase and also remove a matching data/exams/${exam.id}.json file from GitHub if it exists? Existing student attempts keep their saved answers and scores.`,
                       confirmLabel: "Delete exam",
                       danger: true,
                     });
                     if (!ok) return;
-                    if (isRepoExam && !isGitHubReady()) {
-                      toast("Connect GitHub first. The exam and its repository JSON file have not been deleted.", "warning", 6000);
-                      return;
-                    }
                     setButtonLoading(delBtn, true);
                     try {
+                      // Check GitHub by exam ID, not only questionSource metadata. This also
+                      // catches Firebase-backed exams that have a matching repo JSON file.
+                      const repoFile = await readRepoExamFile(exam.id, state.user);
                       let suffix = "";
-                      // Remove the public JSON first; if GitHub rejects the delete, keep Firebase metadata intact.
-                      if (isGitHubReady()) {
+                      if (repoFile?.exists) {
+                        if (!isGitHubReady()) {
+                          throw new Error("A matching GitHub JSON file exists, but GitHub write access is not connected. Connect GitHub in the admin panel and retry. Firebase data was left untouched.");
+                        }
                         const removed = await deleteRepoExamFile(exam.id, state.user);
-                        suffix = removed.deleted ? " and removed its GitHub JSON file" : " (no GitHub JSON file existed)";
+                        if (!removed.deleted) {
+                          throw new Error(`GitHub did not confirm deletion of ${removed.path}. Firebase data was left untouched.`);
+                        }
+                        suffix = " and removed its GitHub JSON file";
+                      } else if (isRepoExam) {
+                        suffix = " (its GitHub JSON file was already absent)";
                       }
+                      // Only remove Firestore after the repository file is confirmed absent/deleted.
                       await deleteExamCascade(exam.id);
                       await refreshAllData();
                       toast(`Exam deleted from Firebase${suffix}.`, "success", 5000);
