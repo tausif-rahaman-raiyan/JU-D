@@ -8,6 +8,7 @@
 import {
   adminSaveVerifiedGrade,
   adminUpdateStudentGpa,
+  buildPublicRepoPayload,
   deleteExamCascade,
   duplicateExam,
   getExam,
@@ -28,6 +29,7 @@ import {
   createEmptyState,
   icon,
   openGpaModal,
+  openModal,
   renderHeader,
   setButtonLoading,
   toast,
@@ -47,7 +49,9 @@ import {
   formatMilli,
   getExamMarks,
   hasValidGpa,
+  isValidDocId,
   sanitizeName,
+  slugifyExamId,
   toDatetimeLocalValue,
   toMilli,
   toMillis,
@@ -57,6 +61,9 @@ import { buildTemplateJson, parseAndValidateJsonText, validateQuestions } from "
 function createBlankEditor() {
   return {
     editingId: null,
+    customId: "",
+    customIdTouched: false,
+    questionSource: "repo", // repo | firestore
     title: "",
     description: "",
     subject: SUBJECTS[0],
@@ -166,15 +173,31 @@ async function openExamForEdit(examId) {
     )
   );
   try {
-    const [exam, questions, keys] = await Promise.all([
-      getExam(examId),
-      getExamQuestions(examId),
+    const [exam, keys] = await Promise.all([
+      getExam(examId, false),
       getExamKeys(examId),
     ]);
     if (!exam) {
       toast("Exam not found.", "danger");
       renderActiveTab();
       return;
+    }
+    const isRepo = exam.questionSource === "repo";
+    let questions = [];
+    let repoMissing = false;
+    try {
+      questions = await getExamQuestions(examId, exam, false);
+    } catch (qErr) {
+      if (isRepo) {
+        repoMissing = true;
+        toast(
+          `Could not fetch data/exams/${exam.id}.json yet. Re-import the JSON file or upload it to GitHub before saving.`,
+          "warning",
+          6500
+        );
+      } else {
+        throw qErr;
+      }
     }
     const marks = getExamMarks(exam);
     const merged = questions.map((q) => ({
@@ -194,6 +217,9 @@ async function openExamForEdit(examId) {
 
     state.editor = {
       editingId: exam.id,
+      customId: exam.id,
+      customIdTouched: true,
+      questionSource: isRepo ? "repo" : "firestore",
       title: exam.title || "",
       description: exam.description || "",
       subject: SUBJECTS.includes(exam.subject) ? exam.subject : SUBJECTS[0],
@@ -207,8 +233,10 @@ async function openExamForEdit(examId) {
       shuffleOptions: exam.shuffleOptions !== false,
       status: exam.status || "draft",
       instructions: Array.isArray(exam.instructions) ? exam.instructions.join("\n") : "",
-      inputMode: "manual",
-      pasteText: JSON.stringify({ exam: { title: exam.title, subject: exam.subject }, questions: merged }, null, 2),
+      inputMode: repoMissing ? "upload" : "manual",
+      pasteText: merged.length
+        ? JSON.stringify({ exam: { id: exam.id, title: exam.title, subject: exam.subject }, questions: merged }, null, 2)
+        : "",
       manualPage: 1,
       manualPageSize: 20,
       questions: merged,
@@ -469,9 +497,12 @@ function renderExams() {
                   type: "button",
                   class: "btn btn-danger-soft btn-sm",
                   onClick: async () => {
+                    const isRepoExam = exam.questionSource === "repo";
                     const ok = await confirmModal({
                       title: "Delete this exam?",
-                      message: `Delete "${exam.title}" and its question bank? Existing student attempts keep their saved questionsSnapshot and scores.`,
+                      message: isRepoExam
+                        ? `Delete "${exam.title}" metadata and answer keys from Firebase? Remember to also remove data/exams/${exam.id}.json from your GitHub repository if you no longer need it. Existing student attempts keep their saved snapshots and scores.`
+                        : `Delete "${exam.title}" and its question bank? Existing student attempts keep their saved questionsSnapshot and scores.`,
                       confirmLabel: "Delete exam",
                       danger: true,
                     });
@@ -491,14 +522,27 @@ function renderExams() {
                 icon("trash", 14),
                 el("span", { text: "Delete" })
               );
+              const isRepoExam = exam.questionSource === "repo";
               return el(
                 "tr",
                 {},
                 el(
                   "td",
                   {},
-                  el("div", { class: "font-semibold", text: exam.title }),
-                  exam.description ? el("div", { class: "text-xs muted truncate", style: { maxWidth: "280px" }, text: exam.description }) : null
+                  el(
+                    "div",
+                    { class: "row-wrap", style: { gap: "6px", alignItems: "center" } },
+                    el("span", { class: "font-semibold", text: exam.title }),
+                    el("span", {
+                      class: isRepoExam ? "chip-static chip-success" : "chip-static",
+                      text: isRepoExam ? "GitHub Repo" : "Firebase",
+                    })
+                  ),
+                  isRepoExam
+                    ? el("div", { class: "mono text-xs muted truncate", style: { maxWidth: "280px" }, text: exam.questionsPath || `data/exams/${exam.id}.json` })
+                    : exam.description
+                      ? el("div", { class: "text-xs muted truncate", style: { maxWidth: "280px" }, text: exam.description })
+                      : null
                 ),
                 el("td", {}, el("span", { class: "chip-static chip-primary", text: exam.subject || "—" })),
                 el("td", {
@@ -625,15 +669,32 @@ function renderEditor() {
         ...shown.map((e) => el("li", { text: e })),
         res.errors.length > shown.length ? el("li", { text: `...and ${res.errors.length - shown.length} more issue(s).` }) : null
       );
+      const countMismatch = expectedCount !== null && res.totalCount > 0 && res.totalCount !== expectedCount;
       nodes.push(
         el(
           "div",
           { class: "banner banner-danger", style: { alignItems: "flex-start", flexDirection: "column" } },
           el(
             "div",
-            { class: "row-between", style: { width: "100%" } },
+            { class: "row-between", style: { width: "100%", flexWrap: "wrap", gap: "8px" } },
             el("strong", { text: `${res.errors.length} validation issue${res.errors.length === 1 ? "" : "s"} found` }),
-            el("span", { class: "chip-static chip-danger mono tnum", text: `Valid ${res.validCount}/${denom}` })
+            el(
+              "div",
+              { class: "row-wrap", style: { gap: "8px", alignItems: "center" } },
+              countMismatch
+                ? el("button", {
+                    type: "button",
+                    class: "btn btn-secondary btn-sm",
+                    text: "Clear expected count",
+                    onClick: () => {
+                      ed.expectedCount = "";
+                      expectedInput.value = "";
+                      refreshComputedAndValidation();
+                    },
+                  })
+                : null,
+              el("span", { class: "chip-static chip-danger mono tnum", text: `Valid ${res.validCount}/${denom}` })
+            )
           ),
           list
         )
@@ -704,9 +765,12 @@ function renderEditor() {
     }
 
     const dur = Number(ed.durationMinutes);
+    const trimmedId = ed.customId.trim();
+    const idOk = Boolean(ed.editingId) || !trimmedId || isValidDocId(trimmedId);
     const metaOk =
       ed.title.trim().length > 0 &&
       SUBJECTS.includes(ed.subject) &&
+      idOk &&
       Number.isInteger(dur) &&
       dur >= 1 &&
       dur <= 600 &&
@@ -719,6 +783,54 @@ function renderEditor() {
 
   const titleInput = el("input", { class: "input", type: "text", maxlength: String(LIMITS.MAX_TITLE), placeholder: "e.g. JU-D Full Model Test 01", value: ed.title });
   const descInput = el("textarea", { class: "textarea", style: { minHeight: "76px" }, maxlength: String(LIMITS.MAX_DESC), placeholder: "Optional syllabus note or description..." }, ed.description);
+  const sourceSel = el(
+    "select",
+    { class: "select" },
+    el("option", { value: "repo", selected: ed.questionSource === "repo", text: "GitHub Repo — data/exams/*.json (Fastest)" }),
+    el("option", { value: "firestore", selected: ed.questionSource === "firestore", text: "Firebase Database (Instant, no GitHub push)" })
+  );
+  const customIdInput = el("input", {
+    class: "input mono",
+    type: "text",
+    maxlength: String(LIMITS.MAX_ID),
+    placeholder: "Auto-generated from title (e.g. ju-d-model-01)",
+    value: ed.customId,
+    disabled: Boolean(ed.editingId),
+    "aria-label": "Exam ID and repository filename",
+  });
+  const customIdHint = el("span", { class: "text-xs muted" });
+  const repoInfoBanner = el("div", { class: "banner banner-info text-xs" });
+
+  const syncStorageUi = () => {
+    const isRepo = ed.questionSource === "repo";
+    const previewId = ed.editingId || ed.customId.trim() || "your-exam-id";
+    const saveLabel = saveBtn.querySelector(".btn-label");
+    if (saveLabel) {
+      saveLabel.textContent = isRepo
+        ? ed.editingId
+          ? "Save & Download Repo JSON"
+          : "Save & Download Repo JSON"
+        : ed.editingId
+          ? "Save Changes"
+          : "Save Exam";
+    }
+    const trimmed = ed.customId.trim();
+    if (!ed.editingId && trimmed && !isValidDocId(trimmed)) {
+      customIdHint.textContent = 'Only letters, numbers, "-" and "_" are allowed.';
+    } else if (isRepo) {
+      customIdHint.textContent = ed.editingId
+        ? `File path: data/exams/${previewId}.json (ID cannot change after creation)`
+        : `Will load from data/exams/${previewId}.json`;
+    } else {
+      customIdHint.textContent = ed.editingId
+        ? `Exam ID: ${previewId}`
+        : "Optional custom ID; leave blank to auto-generate.";
+    }
+    repoInfoBanner.hidden = !isRepo;
+    repoInfoBanner.textContent =
+      `Fast GitHub mode: 0 question docs are uploaded to Firebase. On save, a public JSON file (answers & explanations automatically stripped) downloads for you to upload to data/exams/${previewId}.json. Only 1 tiny metadata doc and 1 private answer-key doc are saved in Firebase so answers stay hidden from the public repo.`;
+  };
+
   const subjectSel = el("select", { class: "select" }, ...SUBJECTS.map((s) => el("option", { value: s, selected: ed.subject === s, text: s })));
   const statusSel = el(
     "select",
@@ -737,7 +849,25 @@ function renderEditor() {
   const shufO = el("input", { type: "checkbox", checked: ed.shuffleOptions });
   const instrInput = el("textarea", { class: "textarea", style: { minHeight: "84px" }, placeholder: "One instruction per line (optional)..." }, ed.instructions);
 
-  titleInput.oninput = () => { ed.title = titleInput.value; refreshComputedAndValidation(); };
+  titleInput.oninput = () => {
+    ed.title = titleInput.value;
+    if (!ed.editingId && !ed.customIdTouched) {
+      ed.customId = /[a-zA-Z0-9]/.test(ed.title) ? slugifyExamId(ed.title) : "";
+      customIdInput.value = ed.customId;
+      syncStorageUi();
+    }
+    refreshComputedAndValidation();
+  };
+  sourceSel.onchange = () => {
+    ed.questionSource = sourceSel.value === "firestore" ? "firestore" : "repo";
+    syncStorageUi();
+  };
+  customIdInput.oninput = () => {
+    ed.customId = customIdInput.value;
+    ed.customIdTouched = customIdInput.value.trim().length > 0;
+    syncStorageUi();
+    refreshComputedAndValidation();
+  };
   descInput.oninput = () => { ed.description = descInput.value; };
   subjectSel.onchange = () => { ed.subject = subjectSel.value; refreshComputedAndValidation(); };
   statusSel.onchange = () => { ed.status = statusSel.value; };
@@ -750,6 +880,7 @@ function renderEditor() {
   shufQ.onchange = () => { ed.shuffleQuestions = shufQ.checked; };
   shufO.onchange = () => { ed.shuffleOptions = shufO.checked; };
   instrInput.oninput = () => { ed.instructions = instrInput.value; };
+  syncStorageUi();
 
   const applyImportedJson = (rawText) => {
     ed.pasteText = rawText;
@@ -760,6 +891,7 @@ function renderEditor() {
       toast(`Invalid JSON: ${err instanceof Error ? err.message : "check syntax."}`, "danger", 5000);
       return;
     }
+    const rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.questions) ? parsed.questions : null;
     const res = parseAndValidateJsonText(rawText, { expectedCount: null, defaultSubject: ed.subject });
     if (res.examMeta) {
       if (!ed.title && res.examMeta.title) ed.title = res.examMeta.title;
@@ -768,12 +900,23 @@ function renderEditor() {
       if (res.examMeta.durationMinutes) ed.durationMinutes = String(res.examMeta.durationMinutes);
       if (res.examMeta.marksPerQuestion !== null) ed.marksPerQuestion = String(res.examMeta.marksPerQuestion);
       if (res.examMeta.negativeMarking !== null) ed.negativeMarking = String(res.examMeta.negativeMarking);
-      if (res.examMeta.totalQuestions && !ed.expectedCount) ed.expectedCount = String(res.examMeta.totalQuestions);
+      if (res.examMeta.totalQuestions && res.examMeta.totalQuestions > 0) {
+        ed.expectedCount = rawList && res.examMeta.totalQuestions === rawList.length
+          ? ""
+          : String(res.examMeta.totalQuestions);
+      }
       if (res.examMeta.shuffleQuestions !== null) ed.shuffleQuestions = res.examMeta.shuffleQuestions;
       if (res.examMeta.shuffleOptions !== null) ed.shuffleOptions = res.examMeta.shuffleOptions;
       if (res.examMeta.instructions?.length && !ed.instructions) ed.instructions = res.examMeta.instructions.join("\n");
     }
-    const rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.questions) ? parsed.questions : null;
+    if (!ed.editingId && !ed.customIdTouched) {
+      const importedId = typeof parsed?.exam?.id === "string" ? parsed.exam.id.trim() : "";
+      if (importedId && isValidDocId(importedId)) {
+        ed.customId = importedId;
+      } else if (ed.title && /[a-zA-Z0-9]/.test(ed.title)) {
+        ed.customId = slugifyExamId(ed.title);
+      }
+    }
     if (rawList) {
       ed.questions = rawList.map((item, idx) => ({
         id: item?.id !== undefined && item?.id !== null ? String(item.id).trim() : `q${idx + 1}`,
@@ -790,11 +933,12 @@ function renderEditor() {
         subject: typeof item?.subject === "string" && item.subject.trim() ? item.subject.trim() : ed.subject,
       }));
       ed.manualPage = 1;
+      const postCheck = validateQuestions(ed.questions, { expectedCount: getExpectedCount(), defaultSubject: ed.subject });
       toast(
-        res.valid
-          ? `Loaded ${res.validCount} valid question${res.validCount === 1 ? "" : "s"}.`
-          : `Loaded ${rawList.length} rows with ${res.errors.length} issue(s) to fix.`,
-        res.valid ? "success" : "warning"
+        postCheck.valid
+          ? `Loaded ${postCheck.validCount} valid question${postCheck.validCount === 1 ? "" : "s"}.`
+          : `Loaded ${rawList.length} row${rawList.length === 1 ? "" : "s"} with ${postCheck.errors.length} issue${postCheck.errors.length === 1 ? "" : "s"} to fix.`,
+        postCheck.valid ? "success" : "warning"
       );
       renderEditor();
     } else {
@@ -1068,30 +1212,96 @@ function renderEditor() {
       toast("End window must be after start window.", "danger");
       return;
     }
+    const rawCustomId = ed.customId.trim();
+    if (!ed.editingId && rawCustomId && !isValidDocId(rawCustomId)) {
+      toast('Exam ID must use only letters, numbers, "-" and "_".', "danger");
+      return;
+    }
+    const isRepo = ed.questionSource === "repo";
+    const wasEditing = Boolean(ed.editingId);
+    const meta = {
+      title: ed.title,
+      description: ed.description,
+      subject: ed.subject,
+      questionSource: ed.questionSource,
+      customId: !ed.editingId ? rawCustomId || (isRepo ? slugifyExamId(ed.title) : "") : "",
+      durationMinutes: Math.floor(Number(ed.durationMinutes)),
+      marksPerQuestionMilli: toMilli(ed.marksPerQuestion),
+      negativeMarkingMilli: toMilli(ed.negativeMarking),
+      shuffleQuestions: ed.shuffleQuestions,
+      shuffleOptions: ed.shuffleOptions,
+      status: ed.status,
+      instructions: ed.instructions.split("\n").map((s) => s.trim()).filter(Boolean),
+      startAtMs: startMs || null,
+      endAtMs: endMs || null,
+    };
+
     setButtonLoading(saveBtn, true);
     try {
-      await saveExamWithQuestions(
-        {
-          title: ed.title,
-          description: ed.description,
-          subject: ed.subject,
-          durationMinutes: Math.floor(Number(ed.durationMinutes)),
-          marksPerQuestionMilli: toMilli(ed.marksPerQuestion),
-          negativeMarkingMilli: toMilli(ed.negativeMarking),
-          shuffleQuestions: ed.shuffleQuestions,
-          shuffleOptions: ed.shuffleOptions,
-          status: ed.status,
-          instructions: ed.instructions.split("\n").map((s) => s.trim()).filter(Boolean),
-          startAtMs: startMs || null,
-          endAtMs: endMs || null,
-        },
-        res.questions,
-        ed.editingId
+      const savedId = await saveExamWithQuestions(meta, res.questions, ed.editingId);
+      const savedQuestions = res.questions;
+      toast(
+        isRepo
+          ? "Saved metadata & answer key to Firebase. Upload the downloaded JSON to GitHub."
+          : wasEditing
+            ? "Exam updated."
+            : "Exam created.",
+        "success",
+        isRepo ? 5500 : 4000
       );
-      toast(ed.editingId ? "Exam updated." : "Exam created.", "success");
       state.editor = createBlankEditor();
       await refreshAllData();
       switchTab("exams");
+
+      if (isRepo) {
+        const publicPayload = buildPublicRepoPayload(savedId, meta, savedQuestions);
+        const jsonText = JSON.stringify(publicPayload, null, 2);
+        const fileName = `${savedId}.json`;
+        const repoPath = `data/exams/${fileName}`;
+        downloadFile(fileName, jsonText, "application/json");
+
+        const content = el(
+          "div",
+          { class: "stack-3" },
+          el("p", {
+            class: "text-sm muted",
+            text: "No question documents were uploaded to Firebase — only the exam info (1 doc) and private answer key (1 doc) were saved. Answers and explanations have been stripped from the downloaded file.",
+          }),
+          el(
+            "div",
+            { class: "banner banner-info", style: { flexDirection: "column", alignItems: "stretch", gap: "6px" } },
+            el("span", { class: "text-xs font-semibold", text: "Upload the downloaded file to this exact repo path:" }),
+            el("code", { class: "mono text-xs", text: repoPath })
+          ),
+          el(
+            "ol",
+            { class: "validation-list text-sm" },
+            el("li", { text: `Open your GitHub repository → navigate to the data/exams/ folder.` }),
+            el("li", { text: `Upload ${fileName} (Add file → Upload files) and commit to main. Wait ~1 minute for GitHub Pages to finish deploying.` }),
+            meta.status !== "published"
+              ? el("li", { text: "Switch the exam from Draft to Published once the file is live." })
+              : el("li", { text: "Because this exam is already Published, upload the file now so students can load the questions." })
+          )
+        );
+        const modal = openModal({
+          title: wasEditing ? "Update JSON file on GitHub" : "Upload JSON file to GitHub",
+          content,
+          actions: [
+            el("button", {
+              type: "button",
+              class: "btn btn-secondary",
+              text: "Download JSON again",
+              onClick: () => downloadFile(fileName, jsonText, "application/json"),
+            }),
+            el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              text: "Done",
+              onClick: () => modal.close(),
+            }),
+          ],
+        });
+      }
     } catch (err) {
       toast(formatError(err), "danger", 6000);
       setButtonLoading(saveBtn, false);
@@ -1140,8 +1350,11 @@ function renderEditor() {
       "div",
       { class: "form-grid" },
       el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Exam title *" }), titleInput),
-      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Description" }), descInput)
+      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Description" }), descInput),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Question storage" }), sourceSel),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Exam ID / filename" }), customIdInput, customIdHint)
     ),
+    repoInfoBanner,
     el(
       "div",
       { class: "form-grid-3" },
@@ -1203,8 +1416,33 @@ function renderEditor() {
           type: "button",
           class: "btn btn-ghost btn-sm",
           disabled: !ed.questions.length,
-          text: "Export current JSON",
-          onClick: () => downloadFile(`${(ed.title || "exam").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`, JSON.stringify({ exam: { title: ed.title, subject: ed.subject, durationMinutes: Number(ed.durationMinutes) || 50, totalQuestions: ed.questions.length, marksPerQuestion: Number(ed.marksPerQuestion) || 1.125, negativeMarking: Number(ed.negativeMarking) || 0.25 }, questions: ed.questions }, null, 2), "application/json"),
+          text: "Download public JSON",
+          onClick: () => {
+            const targetId = ed.editingId || ed.customId.trim() || slugifyExamId(ed.title);
+            const payload = buildPublicRepoPayload(
+              targetId,
+              {
+                title: ed.title,
+                description: ed.description,
+                subject: ed.subject,
+                durationMinutes: Number(ed.durationMinutes) || 50,
+                marksPerQuestionMilli: toMilli(ed.marksPerQuestion || "1.125"),
+                negativeMarkingMilli: toMilli(ed.negativeMarking || "0.25"),
+                shuffleQuestions: ed.shuffleQuestions,
+                shuffleOptions: ed.shuffleOptions,
+                instructions: ed.instructions.split("\n").map((s) => s.trim()).filter(Boolean),
+              },
+              ed.questions
+            );
+            downloadFile(`${targetId}.json`, JSON.stringify(payload, null, 2), "application/json");
+          },
+        }),
+        el("button", {
+          type: "button",
+          class: "btn btn-ghost btn-sm",
+          disabled: !ed.questions.length,
+          text: "Export full JSON",
+          onClick: () => downloadFile(`${slugifyExamId(ed.title || "exam")}-full.json`, JSON.stringify({ exam: { id: ed.editingId || ed.customId.trim() || undefined, title: ed.title, subject: ed.subject, durationMinutes: Number(ed.durationMinutes) || 50, totalQuestions: ed.questions.length, marksPerQuestion: Number(ed.marksPerQuestion) || 1.125, negativeMarking: Number(ed.negativeMarking) || 0.25 }, questions: ed.questions }, null, 2), "application/json"),
         })
       )
     ),
@@ -1437,11 +1675,11 @@ function renderAttempts() {
 
           for (const att of targets) {
             if (!examCache.has(att.examId)) {
-              const [exam, questions, keys] = await Promise.all([
-                getExam(att.examId).catch(() => null),
-                getExamQuestions(att.examId).catch(() => []),
+              const [exam, keys] = await Promise.all([
+                getExam(att.examId, false).catch(() => null),
                 getExamKeys(att.examId).catch(() => new Map()),
               ]);
+              const questions = await getExamQuestions(att.examId, exam, false).catch(() => []);
               examCache.set(att.examId, { exam, questions, keys });
             }
             const { exam, questions, keys } = examCache.get(att.examId);

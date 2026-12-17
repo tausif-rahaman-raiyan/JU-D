@@ -12,9 +12,11 @@ rules_version = '2';
 //   - /users/{uid}: PII (email) visible only to owner or admin; role immutable;
 //     GPA locked once attemptsStarted becomes true (admin can always edit).
 //   - /exams/{examId} & /questions/{qid}: students may read only published exams
-//     (or exams for which they already hold an attempt).
-//   - /examKeys/{examId}/answers/{qid}: readable only by admin or by a verified
-//     student whose deterministic attempt doc (${examId}_${uid}) is submitted.
+//     (or exams for which they already hold an attempt). Optional questionSource
+//     ('repo') lets questions load from data/exams/<id>.json instead of Firestore.
+//   - /examKeys/{examId} (bundle) & /answers/{qid}: readable only by admin or by
+//     a verified student whose deterministic attempt doc (${examId}_${uid}) is
+//     submitted. Listing /examKeys is denied.
 //   - /attempts/{examId}_{uid}: one attempt per exam per student; GPA snapshot
 //     copied atomically via getAfter(); answers locked after submission or past
 //     the 60s grace window; one-time provisional grading write (verified: false).
@@ -72,6 +74,13 @@ service cloud.firestore {
         v.size() >= 8 &&
         v.size() <= 500 &&
         v.matches('^https?://.*');
+    }
+
+    function isValidRepoQuestionsPath(v) {
+      return v is string &&
+        v.size() >= 17 &&
+        v.size() <= 200 &&
+        v.matches('^data/exams/[a-zA-Z0-9_\\-]+\\.json$');
     }
 
     function isValidSubject(v) {
@@ -164,15 +173,21 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ]) &&
         d.keys().hasOnly([
-          'title', 'description', 'subject', 'durationMinutes', 'totalQuestions',
-          'marksPerQuestionMilli', 'marksPerQuestion', 'negativeMarkingMilli',
-          'negativeMarking', 'totalMarksMilli', 'totalMarks', 'shuffleQuestions',
-          'shuffleOptions', 'status', 'instructions', 'startAt', 'endAt',
-          'createdAt', 'updatedAt'
+          'title', 'description', 'subject', 'questionSource', 'questionsPath',
+          'durationMinutes', 'totalQuestions', 'marksPerQuestionMilli',
+          'marksPerQuestion', 'negativeMarkingMilli', 'negativeMarking',
+          'totalMarksMilli', 'totalMarks', 'shuffleQuestions', 'shuffleOptions',
+          'status', 'instructions', 'startAt', 'endAt', 'createdAt', 'updatedAt'
         ]) &&
         d.title is string && d.title.size() >= 1 && d.title.size() <= 200 &&
         d.description is string && d.description.size() <= 1000 &&
         isValidSubject(d.subject) &&
+        (!('questionSource' in d) || d.questionSource in ['firestore', 'repo']) &&
+        (!('questionsPath' in d) || d.questionsPath == null || isValidRepoQuestionsPath(d.questionsPath)) &&
+        (!('questionSource' in d && d.questionSource == 'repo') ||
+          ('questionsPath' in d && isValidRepoQuestionsPath(d.questionsPath))) &&
+        (('questionSource' in d && d.questionSource == 'repo') ||
+          !('questionsPath' in d) || d.questionsPath == null) &&
         d.durationMinutes is int && d.durationMinutes >= 1 && d.durationMinutes <= 600 &&
         d.totalQuestions is int && d.totalQuestions >= 1 && d.totalQuestions <= 500 &&
         d.marksPerQuestionMilli is int && d.marksPerQuestionMilli >= 1 && d.marksPerQuestionMilli <= 100000 &&
@@ -215,6 +230,17 @@ service cloud.firestore {
         d.keys().hasOnly(['answer', 'explanation']) &&
         d.answer in ['A', 'B', 'C', 'D'] &&
         d.explanation is string && d.explanation.size() <= 4000;
+    }
+
+    function isValidExamKeyBundle(d) {
+      return d.keys().hasAll(['answers', 'count', 'updatedAt']) &&
+        d.keys().hasOnly(['answers', 'count', 'updatedAt']) &&
+        d.answers is map &&
+        d.answers.size() >= 1 &&
+        d.answers.size() <= 500 &&
+        d.count is int &&
+        d.count == d.answers.size() &&
+        d.updatedAt == request.time;
     }
 
     function isValidAttemptExamBinding(d) {
@@ -467,6 +493,15 @@ service cloud.firestore {
         allow create, update: if isAdmin() && isValidQuestion(incoming(), qid);
         allow delete: if isAdmin();
       }
+    }
+
+    match /examKeys/{examId} {
+      allow get: if isValidId(examId) && (
+        isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid))
+      );
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(examId) && isValidExamKeyBundle(incoming());
+      allow delete: if isAdmin() && isValidId(examId);
     }
 
     match /examKeys/{examId}/answers/{qid} {

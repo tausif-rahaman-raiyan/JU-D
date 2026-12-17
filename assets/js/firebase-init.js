@@ -137,11 +137,14 @@ export function initAnalyticsLazy() {
 }
 
 if (isFirebaseConfigured && db && typeof window !== "undefined") {
-  testConnection();
+  const runDeferred = () => {
+    testConnection();
+    initAnalyticsLazy();
+  };
   if ("requestIdleCallback" in window) {
-    window.requestIdleCallback(() => initAnalyticsLazy());
+    window.requestIdleCallback(runDeferred, { timeout: 2500 });
   } else {
-    setTimeout(() => initAnalyticsLazy(), 2000);
+    setTimeout(runDeferred, 1200);
   }
 }
 

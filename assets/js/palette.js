@@ -1,6 +1,7 @@
 /**
  * Accessible question palette component showing color-coded states,
- * descriptive aria-labels, and live legend counts.
+ * descriptive aria-labels, live legend counts, and fast incremental updates
+ * (for smooth scrolling across full-page exams without rebuilding the DOM).
  */
 import { el } from "./utils.js";
 
@@ -11,6 +12,14 @@ const STATE_LABELS = {
   marked: "marked for review",
   "answered-marked": "answered and marked for review",
 };
+
+const LEGEND_DEFS = [
+  { key: "answered", cls: "answered", prefix: "Answered" },
+  { key: "visited", cls: "visited", prefix: "Skipped" },
+  { key: "marked", cls: "marked", prefix: "Marked" },
+  { key: "answered-marked", cls: "answered-marked", prefix: "Ans + Marked" },
+  { key: "unvisited", cls: "", prefix: "Not visited" },
+];
 
 /**
  * @param {{
@@ -23,19 +32,88 @@ const STATE_LABELS = {
 export function createQuestionPalette({ gridEl, legendEl, summaryEl, onSelect }) {
   /** @type {HTMLButtonElement[]} */
   let buttons = [];
+  /** @type {string[]} */
+  let stateKeys = [];
+  /** @type {Record<string, HTMLSpanElement>} */
+  let legendLabels = {};
+  let currentIdx = -1;
+  let lastSummary = "";
+
+  const ensureLegend = () => {
+    if (!legendEl || Object.keys(legendLabels).length) return;
+    legendLabels = {};
+    const frag = document.createDocumentFragment();
+    for (const def of LEGEND_DEFS) {
+      const labelSpan = el("span", { text: `${def.prefix} (0)` });
+      legendLabels[def.key] = labelSpan;
+      frag.append(
+        el(
+          "div",
+          { class: "legend-item tnum" },
+          el("span", {
+            class: def.cls ? `legend-swatch ${def.cls}` : "legend-swatch",
+            "aria-hidden": "true",
+          }),
+          labelSpan
+        )
+      );
+    }
+    legendEl.replaceChildren(frag);
+  };
+
+  const applyAriaLabel = (index, isCurrent) => {
+    const btn = buttons[index];
+    if (!btn) return;
+    const key = stateKeys[index] || "unvisited";
+    const next = isCurrent
+      ? `Question ${index + 1}, current, ${STATE_LABELS[key]}`
+      : `Question ${index + 1}, ${STATE_LABELS[key]}`;
+    if (btn.getAttribute("aria-label") !== next) {
+      btn.setAttribute("aria-label", next);
+    }
+  };
 
   const init = (order) => {
-    buttons = order.map((qid, index) =>
-      el("button", {
+    buttons = [];
+    stateKeys = [];
+    currentIdx = -1;
+    lastSummary = "";
+    const frag = document.createDocumentFragment();
+    order.forEach((qid, index) => {
+      const btn = el("button", {
         type: "button",
         class: "palette-btn",
         dataset: { qid, index: String(index), state: "unvisited" },
         "aria-label": `Question ${index + 1}, not visited`,
         text: String(index + 1),
         onClick: () => onSelect(index),
-      })
-    );
-    gridEl.replaceChildren(...buttons);
+      });
+      buttons.push(btn);
+      stateKeys.push("unvisited");
+      frag.append(btn);
+    });
+    gridEl.replaceChildren(frag);
+    legendLabels = {};
+    ensureLegend();
+  };
+
+  /**
+   * Moves the active ring between two palette buttons without re-scanning all items.
+   * @param {number} nextIndex
+   */
+  const setCurrent = (nextIndex) => {
+    if (nextIndex === currentIdx) return;
+    if (currentIdx >= 0 && currentIdx < buttons.length) {
+      buttons[currentIdx].removeAttribute("aria-current");
+      applyAriaLabel(currentIdx, false);
+    }
+    if (nextIndex >= 0 && nextIndex < buttons.length) {
+      buttons[nextIndex].setAttribute("aria-current", "true");
+      applyAriaLabel(nextIndex, true);
+      currentIdx = nextIndex;
+    } else {
+      currentIdx = -1;
+    }
   };
 
   /**
@@ -51,6 +129,7 @@ export function createQuestionPalette({ gridEl, legendEl, summaryEl, onSelect })
     if (buttons.length !== order.length) {
       init(order);
     }
+    ensureLegend();
 
     const counts = {
       answered: 0,
@@ -60,8 +139,8 @@ export function createQuestionPalette({ gridEl, legendEl, summaryEl, onSelect })
       unvisited: 0,
     };
 
-    order.forEach((qid, index) => {
-      const btn = buttons[index];
+    for (let index = 0; index < order.length; index += 1) {
+      const qid = order[index];
       const hasAns = Boolean(answers[qid]);
       const isMarked = marked.has(qid);
       const isVisited = visited.has(qid) || index === currentIndex;
@@ -73,41 +152,40 @@ export function createQuestionPalette({ gridEl, legendEl, summaryEl, onSelect })
       else if (isVisited) key = "visited";
 
       counts[key] += 1;
-      btn.dataset.state = key;
-      if (index === currentIndex) {
-        btn.setAttribute("aria-current", "true");
-        btn.setAttribute("aria-label", `Question ${index + 1}, current, ${STATE_LABELS[key]}`);
-      } else {
-        btn.removeAttribute("aria-current");
-        btn.setAttribute("aria-label", `Question ${index + 1}, ${STATE_LABELS[key]}`);
+      const btn = buttons[index];
+      const stateChanged = stateKeys[index] !== key;
+      const isCur = index === currentIndex;
+      const curChanged = isCur !== (index === currentIdx);
+
+      if (stateChanged) {
+        stateKeys[index] = key;
+        btn.dataset.state = key;
       }
-    });
+      if (curChanged) {
+        if (isCur) btn.setAttribute("aria-current", "true");
+        else btn.removeAttribute("aria-current");
+      }
+      if (stateChanged || curChanged) {
+        applyAriaLabel(index, isCur);
+      }
+    }
+    currentIdx = currentIndex;
 
     const totalAnswered = counts.answered + counts["answered-marked"];
-    if (summaryEl) {
-      summaryEl.textContent = `${totalAnswered} of ${order.length} answered`;
+    const summaryText = `${totalAnswered} of ${order.length} answered`;
+    if (summaryEl && summaryText !== lastSummary) {
+      summaryEl.textContent = summaryText;
+      lastSummary = summaryText;
     }
 
-    if (legendEl) {
-      const entries = [
-        { cls: "answered", label: `Answered (${counts.answered})` },
-        { cls: "visited", label: `Skipped (${counts.visited})` },
-        { cls: "marked", label: `Marked (${counts.marked})` },
-        { cls: "answered-marked", label: `Ans + Marked (${counts["answered-marked"]})` },
-        { cls: "", label: `Not visited (${counts.unvisited})` },
-      ];
-      legendEl.replaceChildren(
-        ...entries.map((item) =>
-          el(
-            "div",
-            { class: "legend-item tnum" },
-            el("span", { class: item.cls ? `legend-swatch ${item.cls}` : "legend-swatch", "aria-hidden": "true" }),
-            el("span", { text: item.label })
-          )
-        )
-      );
+    for (const def of LEGEND_DEFS) {
+      const span = legendLabels[def.key];
+      const text = `${def.prefix} (${counts[def.key]})`;
+      if (span && span.textContent !== text) {
+        span.textContent = text;
+      }
     }
   };
 
-  return { init, update };
+  return { init, setCurrent, update };
 }

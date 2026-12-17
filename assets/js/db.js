@@ -1,8 +1,12 @@
 /**
- * Firestore data access layer. Every call routes failures through handleFirestoreError
- * with accurate OperationType and path metadata, bounds list queries with limit(),
- * and performs secondary sorting client-side so queries succeed immediately without
- * waiting on composite index creation (while firestore.indexes.json stays synced).
+ * Firestore & static GitHub-repo data access layer.
+ * - Supports fast repo-hosted question banks (data/exams/<id>.json, no answers inside)
+ *   alongside classic Firestore subcollection question banks.
+ * - Bundles answer keys into a single examKeys/{examId} document (1 read instead of 80+)
+ *   whenever <= 700 KB, falling back cleanly to examKeys/{examId}/answers/{qid}.
+ * - Uses sessionStorage caching and throttled non-blocking login touches so page
+ *   navigation avoids redundant Firestore round trips.
+ * - Routes every Firestore failure through handleFirestoreError with OperationType and path.
  */
 import {
   Timestamp,
@@ -24,16 +28,35 @@ import {
   writeBatch,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { ADMIN_EMAIL, OperationType, db, handleFirestoreError } from "./firebase-init.js";
-import { cacheGet, cacheSet, setClockOffset } from "./state.js";
+import {
+  cacheClear,
+  cacheGet,
+  cacheSet,
+  sessionCacheGet,
+  sessionCacheSet,
+  setClockOffset,
+} from "./state.js";
 import {
   LIMITS,
+  OPTION_KEYS,
   getDeviceInfo,
   getExamMarks,
   hasValidGpa,
+  isValidDocId,
   sanitizeHttpUrl,
   sanitizeName,
+  sanitizeRepoQuestionsPath,
   toMillis,
 } from "./utils.js";
+
+const LOGIN_TOUCH_TTL_MS = 10 * 60 * 1000;
+const PROFILE_CACHE_TTL_MS = 3 * 60 * 1000;
+const EXAMS_CACHE_TTL_MS = 90 * 1000;
+const QUESTIONS_CACHE_TTL_MS = 15 * 60 * 1000;
+const MAX_KEY_BUNDLE_BYTES = 700 * 1000;
+
+/** @type {Map<string, Promise<Array<object>>>} */
+const repoFetchInFlight = new Map();
 
 async function fsRun(operationType, path, fn) {
   try {
@@ -43,17 +66,48 @@ async function fsRun(operationType, path, fn) {
   }
 }
 
+function shouldTouchLogin(uid) {
+  try {
+    const key = `jud_login_touch_${uid}`;
+    const last = Number(sessionStorage.getItem(key) || 0);
+    if (last && Date.now() - last < LOGIN_TOUCH_TTL_MS) return false;
+    sessionStorage.setItem(key, String(Date.now()));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function utf8ByteLength(str) {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(str).length;
+  }
+  return str.length * 2;
+}
+
 /**
- * Ensures the user profile document exists and updates lastLoginAt.
- * Role is derived purely for display; security rules always enforce admin via token email.
+ * Ensures the user profile document exists and touches lastLoginAt in the background.
+ * Uses sessionStorage cache across page navigations so opening exam/history/result
+ * does not block on extra Firestore round trips.
  * @param {import('firebase/auth').User} user
  */
 export async function syncUserProfile(user) {
   const path = `users/${user.uid}`;
   const ref = doc(db, "users", user.uid);
+  const cacheKey = `profile_${user.uid}`;
+  const safePhoto = sanitizeHttpUrl(user.photoURL);
+  const safeDisplayName = user.displayName ? sanitizeName(user.displayName) : "";
+
+  const cached = sessionCacheGet(cacheKey, PROFILE_CACHE_TTL_MS);
+  if (cached && cached.email === user.email) {
+    if (shouldTouchLogin(user.uid)) {
+      updateDoc(ref, { lastLoginAt: serverTimestamp() }).catch(() => {});
+    }
+    return cached;
+  }
+
   const snap = await fsRun(OperationType.GET, path, () => getDoc(ref));
   const isAdmin = user.email === ADMIN_EMAIL && user.emailVerified === true;
-  const safePhoto = sanitizeHttpUrl(user.photoURL);
 
   if (!snap.exists()) {
     const payload = {
@@ -66,19 +120,47 @@ export async function syncUserProfile(user) {
     };
     if (safePhoto) payload.photoURL = safePhoto;
     await fsRun(OperationType.CREATE, path, () => setDoc(ref, payload));
-    return { id: user.uid, ...payload };
+    shouldTouchLogin(user.uid);
+    const created = {
+      id: user.uid,
+      name: payload.name,
+      email: payload.email,
+      role: payload.role,
+      attemptsStarted: false,
+      ...(safePhoto ? { photoURL: safePhoto } : {}),
+      createdAt: Date.now(),
+      lastLoginAt: Date.now(),
+    };
+    sessionCacheSet(cacheKey, created);
+    return created;
   }
 
   const data = snap.data();
-  const patch = { lastLoginAt: serverTimestamp() };
+  const patch = {};
+  let needsWrite = shouldTouchLogin(user.uid);
   if (safePhoto && data.photoURL !== safePhoto) {
     patch.photoURL = safePhoto;
+    needsWrite = true;
   }
-  if (user.displayName && data.name !== sanitizeName(user.displayName) && !data.attemptsStarted) {
-    patch.name = sanitizeName(user.displayName);
+  if (safeDisplayName && data.name !== safeDisplayName && !data.attemptsStarted) {
+    patch.name = safeDisplayName;
+    needsWrite = true;
   }
-  await fsRun(OperationType.UPDATE, path, () => updateDoc(ref, patch));
-  return { id: user.uid, ...data, ...patch };
+  if (needsWrite) {
+    patch.lastLoginAt = serverTimestamp();
+    // Fire-and-forget so existing users do not wait for a write before seeing the page.
+    updateDoc(ref, patch).catch(() => {});
+  }
+
+  const profile = {
+    id: user.uid,
+    ...data,
+    ...(patch.photoURL ? { photoURL: patch.photoURL } : {}),
+    ...(patch.name ? { name: patch.name } : {}),
+    lastLoginAt: needsWrite ? Date.now() : data.lastLoginAt,
+  };
+  sessionCacheSet(cacheKey, profile);
+  return profile;
 }
 
 /** @param {string} uid */
@@ -103,6 +185,15 @@ export async function saveStudentGpa(uid, calc) {
     savedAt: serverTimestamp(),
   };
   await fsRun(OperationType.UPDATE, path, () => updateDoc(doc(db, "users", uid), { gpa }));
+  const cached = sessionCacheGet(`profile_${uid}`, PROFILE_CACHE_TTL_MS);
+  if (cached) {
+    sessionCacheSet(`profile_${uid}`, {
+      ...cached,
+      gpa: { ...calc, savedAt: Date.now() },
+    });
+  } else {
+    cacheClear(`profile_${uid}`);
+  }
   return { ...calc };
 }
 
@@ -117,6 +208,7 @@ export async function adminUpdateStudentGpa(uid, calc) {
 
 /**
  * Subscribes to published exams in real time (bounded at 100 docs, sorted client-side).
+ * Keeps sessionStorage warm for instant navigation to exam.html and leaderboard.html.
  * @param {(exams: any[]) => void} onData
  * @param {(err: Error) => void} onError
  */
@@ -129,6 +221,7 @@ export function subscribePublishedExams(onData, onError) {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+      sessionCacheSet("published_exams", list);
       onData(list);
     },
     (error) => {
@@ -141,10 +234,10 @@ export function subscribePublishedExams(onData, onError) {
   );
 }
 
-/** Lists published exams once (cached for 60s). */
+/** Lists published exams once (cached in sessionStorage for 90s). */
 export async function listPublishedExams(useCache = true) {
   if (useCache) {
-    const cached = cacheGet("published_exams", 60000);
+    const cached = sessionCacheGet("published_exams", EXAMS_CACHE_TTL_MS);
     if (cached) return cached;
   }
   const snap = await fsRun(OperationType.LIST, "exams", () =>
@@ -153,7 +246,7 @@ export async function listPublishedExams(useCache = true) {
   const list = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
-  cacheSet("published_exams", list);
+  sessionCacheSet("published_exams", list);
   return list;
 }
 
@@ -167,30 +260,231 @@ export async function listAllExams() {
     .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
 }
 
-/** @param {string} examId */
-export async function getExam(examId) {
-  const path = `exams/${examId}`;
-  const snap = await fsRun(OperationType.GET, path, () => getDoc(doc(db, "exams", examId)));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+/**
+ * Synchronously looks up cached exam metadata from the current browser tab session.
+ * @param {string} examId
+ */
+export function getCachedExam(examId) {
+  const direct = sessionCacheGet(`exam_${examId}`, EXAMS_CACHE_TTL_MS);
+  if (direct) return direct;
+  const list = sessionCacheGet("published_exams", EXAMS_CACHE_TTL_MS);
+  if (Array.isArray(list)) {
+    const found = list.find((e) => e && e.id === examId);
+    if (found) return found;
+  }
+  return null;
 }
 
-/** @param {string} examId */
-export async function getExamQuestions(examId) {
+/**
+ * Fetches an exam metadata document (uses short session cache when useCache is true).
+ * @param {string} examId
+ * @param {boolean} [useCache=true]
+ */
+export async function getExam(examId, useCache = true) {
+  if (useCache) {
+    const cached = getCachedExam(examId);
+    if (cached) return cached;
+  }
+  const path = `exams/${examId}`;
+  const snap = await fsRun(OperationType.GET, path, () => getDoc(doc(db, "exams", examId)));
+  if (!snap.exists()) return null;
+  const exam = { id: snap.id, ...snap.data() };
+  sessionCacheSet(`exam_${examId}`, exam);
+  return exam;
+}
+
+/**
+ * Normalizes a list of public questions and strips any answer/explanation fields
+ * so static repo files never leak keys into the exam runner state.
+ */
+function normalizePublicQuestions(rawList, defaultSubject = "") {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter((q) => q && typeof q === "object")
+    .map((q, idx) => {
+      const options = { A: "", B: "", C: "", D: "" };
+      for (const k of OPTION_KEYS) {
+        options[k] = typeof q.options?.[k] === "string" ? q.options[k].trim() : "";
+      }
+      const id = q.id !== undefined && q.id !== null ? String(q.id).trim() : `q${idx + 1}`;
+      return {
+        id,
+        question: typeof q.question === "string" ? q.question.trim() : "",
+        options,
+        subject:
+          typeof q.subject === "string" && q.subject.trim()
+            ? q.subject.trim()
+            : defaultSubject || "",
+        image: sanitizeHttpUrl(q.image) || null,
+        order: Number.isInteger(q.order) ? q.order : idx,
+      };
+    });
+}
+
+/**
+ * Fetches questions from a static JSON file committed under data/exams/<id>.json.
+ * @param {string} examId
+ * @param {string} safePath
+ * @param {number} [versionMs=0]
+ * @param {string} [defaultSubject=""]
+ * @param {boolean} [useCache=true]
+ */
+async function fetchRepoQuestions(examId, safePath, versionMs = 0, defaultSubject = "", useCache = true) {
+  const ver = versionMs ? String(Math.floor(versionMs)) : "0";
+  const cacheKey = `exam_q_${examId}_${ver}`;
+  if (useCache) {
+    const cached = sessionCacheGet(cacheKey, QUESTIONS_CACHE_TTL_MS);
+    if (Array.isArray(cached) && cached.length) return cached;
+  }
+
+  const flightKey = `${safePath}?v=${ver}`;
+  if (useCache && repoFetchInFlight.has(flightKey)) {
+    return repoFetchInFlight.get(flightKey);
+  }
+
+  const url = `./${safePath}${versionMs ? `?v=${encodeURIComponent(ver)}` : ""}`;
+  const promise = (async () => {
+    const resp = await fetch(url, {
+      credentials: "same-origin",
+      cache: useCache ? "default" : "no-store",
+    });
+    if (!resp.ok) {
+      if (resp.status === 404) {
+        throw new Error(
+          `Question file not found at ${safePath}. Upload it to your GitHub repository and wait about a minute for GitHub Pages to deploy, then reload.`
+        );
+      }
+      throw new Error(`Could not load question file from ${safePath} (HTTP ${resp.status}).`);
+    }
+    const payload = await resp.json();
+    const rawList = Array.isArray(payload) ? payload : Array.isArray(payload?.questions) ? payload.questions : null;
+    if (!rawList) {
+      throw new Error(`Question file at ${safePath} does not contain a valid "questions" array.`);
+    }
+    const subjectFallback = defaultSubject || (typeof payload?.exam?.subject === "string" ? payload.exam.subject : "");
+    const normalized = normalizePublicQuestions(rawList, subjectFallback);
+    if (normalized.length) {
+      sessionCacheSet(cacheKey, normalized);
+    }
+    return normalized;
+  })();
+
+  repoFetchInFlight.set(flightKey, promise);
+  try {
+    return await promise;
+  } finally {
+    repoFetchInFlight.delete(flightKey);
+  }
+}
+
+/**
+ * Starts downloading a repo-hosted exam's static JSON file in the background
+ * (used to overlap the fetch with Firebase auth initialization).
+ * @param {any} exam
+ */
+export function prefetchRepoQuestions(exam) {
+  if (!exam || exam.questionSource !== "repo" || !isValidDocId(exam.id)) return;
+  const safePath = sanitizeRepoQuestionsPath(exam.questionsPath || `data/exams/${exam.id}.json`);
+  if (!safePath) return;
+  fetchRepoQuestions(exam.id, safePath, toMillis(exam.updatedAt), exam.subject || "", true).catch(() => {});
+}
+
+/**
+ * Loads public questions for an exam — from GitHub Pages static JSON when
+ * questionSource === "repo", otherwise from Firestore (with session caching).
+ * @param {string} examId
+ * @param {any} [examHint=null]
+ * @param {boolean} [useCache=true]
+ */
+export async function getExamQuestions(examId, examHint = null, useCache = true) {
+  const exam = examHint || (useCache ? getCachedExam(examId) : null);
+  if (exam?.questionSource === "repo") {
+    const safePath = sanitizeRepoQuestionsPath(exam.questionsPath || `data/exams/${examId}.json`);
+    if (!safePath) {
+      throw new Error("This exam has an invalid repository question path.");
+    }
+    return fetchRepoQuestions(examId, safePath, toMillis(exam.updatedAt), exam.subject || "", useCache);
+  }
+
+  const ver = exam ? String(Math.floor(toMillis(exam.updatedAt) || 0)) : "";
+  if (useCache && ver) {
+    const cached = sessionCacheGet(`exam_q_${examId}_${ver}`, QUESTIONS_CACHE_TTL_MS);
+    if (Array.isArray(cached) && cached.length) return cached;
+  }
+
   const path = `exams/${examId}/questions`;
   const snap = await fsRun(OperationType.LIST, path, () =>
     getDocs(query(collection(db, "exams", examId, "questions"), orderBy("order"), limit(LIMITS.MAX_QUESTIONS)))
   );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  if (list.length && ver) {
+    sessionCacheSet(`exam_q_${examId}_${ver}`, list);
+  }
+  return list;
+}
+
+/**
+ * Builds the public JSON file to commit under data/exams/<examId>.json.
+ * Strips all answers and explanations so answer keys stay strictly in Firestore.
+ * @param {string} examId
+ * @param {object} meta
+ * @param {Array<object>} questions
+ */
+export function buildPublicRepoPayload(examId, meta, questions) {
+  return {
+    exam: {
+      id: examId,
+      title: String(meta.title || "").trim().slice(0, LIMITS.MAX_TITLE),
+      description: String(meta.description || "").trim().slice(0, LIMITS.MAX_DESC),
+      subject: meta.subject,
+      durationMinutes: Number(meta.durationMinutes || LIMITS.DEFAULT_DURATION_MIN),
+      totalQuestions: questions.length,
+      marksPerQuestion: meta.marksPerQuestionMilli / 1000,
+      negativeMarking: meta.negativeMarkingMilli / 1000,
+      shuffleQuestions: Boolean(meta.shuffleQuestions),
+      shuffleOptions: Boolean(meta.shuffleOptions),
+      instructions: (meta.instructions || [])
+        .slice(0, LIMITS.MAX_INSTRUCTIONS)
+        .map((s) => String(s).trim().slice(0, LIMITS.MAX_INSTRUCTION_LEN))
+        .filter(Boolean),
+    },
+    questions: questions.map((q, idx) => ({
+      id: String(q.id).trim(),
+      question: String(q.question).trim().slice(0, LIMITS.MAX_QUESTION),
+      subject: (q.subject && String(q.subject).trim() ? String(q.subject).trim() : meta.subject).slice(0, LIMITS.MAX_SUBJECT),
+      options: {
+        A: String(q.options.A).trim().slice(0, LIMITS.MAX_OPTION),
+        B: String(q.options.B).trim().slice(0, LIMITS.MAX_OPTION),
+        C: String(q.options.C).trim().slice(0, LIMITS.MAX_OPTION),
+        D: String(q.options.D).trim().slice(0, LIMITS.MAX_OPTION),
+      },
+      image: sanitizeHttpUrl(q.image) || null,
+      order: idx,
+    })),
+  };
 }
 
 /**
  * Fetches restricted answer keys (only allowed for admin or verified student after submission).
+ * Reads the single bundled examKeys/{examId} doc first (1 read), falling back to the
+ * legacy examKeys/{examId}/answers/{qid} subcollection when no bundle exists.
  * @param {string} examId
  * @returns {Promise<Map<string, { answer: string, explanation: string }>>}
  */
 export async function getExamKeys(examId) {
-  const path = `examKeys/${examId}/answers`;
-  const snap = await fsRun(OperationType.LIST, path, () =>
+  const bundlePath = `examKeys/${examId}`;
+  const bundleSnap = await fsRun(OperationType.GET, bundlePath, () =>
+    getDoc(doc(db, "examKeys", examId))
+  );
+  if (bundleSnap.exists()) {
+    const data = bundleSnap.data();
+    if (data && data.answers && typeof data.answers === "object") {
+      return new Map(Object.entries(data.answers));
+    }
+  }
+
+  const subPath = `examKeys/${examId}/answers`;
+  const snap = await fsRun(OperationType.LIST, subPath, () =>
     getDocs(query(collection(db, "examKeys", examId, "answers"), limit(LIMITS.MAX_QUESTIONS)))
   );
   const map = new Map();
@@ -199,15 +493,35 @@ export async function getExamKeys(examId) {
 }
 
 /**
- * Creates or updates an exam and its questions/answer keys in batches safely under 500 writes.
+ * Creates or updates an exam and its questions/answer keys.
+ * - When meta.questionSource === "repo", skips uploading individual question documents
+ *   to Firestore and stores only metadata (1 doc) + answer-key bundle (1 doc).
+ * - Always bundles answer keys into examKeys/{id} when <= 700 KB (else subcollection).
  * @param {object} meta
  * @param {Array<object>} questions
  * @param {string|null} editingId
  */
 export async function saveExamWithQuestions(meta, questions, editingId = null) {
-  const id = editingId || `exam-${crypto.randomUUID()}`;
+  const isRepo = meta.questionSource === "repo";
+  const customId = typeof meta.customId === "string" ? meta.customId.trim() : "";
+  if (!editingId && customId && !isValidDocId(customId)) {
+    throw new Error('Exam ID must contain only letters, numbers, "_" or "-" (max 128 chars).');
+  }
+  const id = editingId || customId || `exam-${crypto.randomUUID()}`;
+  const questionsPath = isRepo ? `data/exams/${id}.json` : null;
+  if (isRepo && !sanitizeRepoQuestionsPath(questionsPath)) {
+    throw new Error("Could not build a valid data/exams/<id>.json path for this Exam ID.");
+  }
+
   const examRef = doc(db, "exams", id);
   const examPath = `exams/${id}`;
+
+  if (!editingId && customId) {
+    const existing = await fsRun(OperationType.GET, examPath, () => getDoc(examRef));
+    if (existing.exists()) {
+      throw new Error(`An exam with ID "${id}" already exists. Choose a different Exam ID.`);
+    }
+  }
 
   const totalQuestions = questions.length;
   const totalMarksMilli = totalQuestions * meta.marksPerQuestionMilli;
@@ -215,6 +529,8 @@ export async function saveExamWithQuestions(meta, questions, editingId = null) {
     title: meta.title.trim().slice(0, LIMITS.MAX_TITLE),
     description: (meta.description || "").trim().slice(0, LIMITS.MAX_DESC),
     subject: meta.subject,
+    questionSource: isRepo ? "repo" : "firestore",
+    questionsPath,
     durationMinutes: meta.durationMinutes,
     totalQuestions,
     marksPerQuestionMilli: meta.marksPerQuestionMilli,
@@ -226,7 +542,10 @@ export async function saveExamWithQuestions(meta, questions, editingId = null) {
     shuffleQuestions: Boolean(meta.shuffleQuestions),
     shuffleOptions: Boolean(meta.shuffleOptions),
     status: meta.status,
-    instructions: (meta.instructions || []).slice(0, LIMITS.MAX_INSTRUCTIONS).map((s) => String(s).trim().slice(0, LIMITS.MAX_INSTRUCTION_LEN)).filter(Boolean),
+    instructions: (meta.instructions || [])
+      .slice(0, LIMITS.MAX_INSTRUCTIONS)
+      .map((s) => String(s).trim().slice(0, LIMITS.MAX_INSTRUCTION_LEN))
+      .filter(Boolean),
     startAt: meta.startAtMs ? Timestamp.fromMillis(meta.startAtMs) : null,
     endAt: meta.endAtMs ? Timestamp.fromMillis(meta.endAtMs) : null,
     updatedAt: serverTimestamp(),
@@ -257,33 +576,67 @@ export async function saveExamWithQuestions(meta, questions, editingId = null) {
     await fsRun(OperationType.CREATE, examPath, () => setDoc(examRef, payload));
   }
 
-  for (let i = 0; i < questions.length; i += 200) {
-    const batch = writeBatch(db);
-    questions.slice(i, i + 200).forEach((q, j) => {
-      const qid = String(q.id).trim();
-      const safeImage = sanitizeHttpUrl(q.image);
-      const pub = {
-        id: qid,
-        question: String(q.question).trim().slice(0, LIMITS.MAX_QUESTION),
-        options: {
-          A: String(q.options.A).trim().slice(0, LIMITS.MAX_OPTION),
-          B: String(q.options.B).trim().slice(0, LIMITS.MAX_OPTION),
-          C: String(q.options.C).trim().slice(0, LIMITS.MAX_OPTION),
-          D: String(q.options.D).trim().slice(0, LIMITS.MAX_OPTION),
-        },
-        subject: (q.subject && String(q.subject).trim() ? String(q.subject).trim() : meta.subject).slice(0, LIMITS.MAX_SUBJECT),
-        image: safeImage || null,
-        order: i + j,
-      };
-      batch.set(doc(db, "exams", id, "questions", qid), pub);
-      batch.set(doc(db, "examKeys", id, "answers", qid), {
-        answer: q.answer,
-        explanation: String(q.explanation || "").trim().slice(0, LIMITS.MAX_EXPLANATION),
+  // Save answer keys in 1 single bundled document when <= 700 KB (1 read on submit).
+  const answersMap = {};
+  for (const q of questions) {
+    const qid = String(q.id).trim();
+    answersMap[qid] = {
+      answer: q.answer,
+      explanation: String(q.explanation || "").trim().slice(0, LIMITS.MAX_EXPLANATION),
+    };
+  }
+  const bundleRef = doc(db, "examKeys", id);
+  const useBundle = utf8ByteLength(JSON.stringify(answersMap)) <= MAX_KEY_BUNDLE_BYTES;
+  if (useBundle) {
+    await fsRun(OperationType.WRITE, `examKeys/${id}`, () =>
+      setDoc(bundleRef, {
+        answers: answersMap,
+        count: totalQuestions,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  } else {
+    if (editingId) {
+      await fsRun(OperationType.DELETE, `examKeys/${id}`, () => deleteDoc(bundleRef)).catch(() => {});
+    }
+    for (let i = 0; i < questions.length; i += 400) {
+      const batch = writeBatch(db);
+      questions.slice(i, i + 400).forEach((q) => {
+        const qid = String(q.id).trim();
+        batch.set(doc(db, "examKeys", id, "answers", qid), answersMap[qid]);
       });
-    });
-    await fsRun(OperationType.WRITE, `exams/${id}/questions`, () => batch.commit());
+      await fsRun(OperationType.WRITE, `examKeys/${id}/answers`, () => batch.commit());
+    }
   }
 
+  // Only upload individual question docs when stored in Firestore.
+  if (!isRepo) {
+    for (let i = 0; i < questions.length; i += 400) {
+      const batch = writeBatch(db);
+      questions.slice(i, i + 400).forEach((q, j) => {
+        const qid = String(q.id).trim();
+        const safeImage = sanitizeHttpUrl(q.image);
+        batch.set(doc(db, "exams", id, "questions", qid), {
+          id: qid,
+          question: String(q.question).trim().slice(0, LIMITS.MAX_QUESTION),
+          options: {
+            A: String(q.options.A).trim().slice(0, LIMITS.MAX_OPTION),
+            B: String(q.options.B).trim().slice(0, LIMITS.MAX_OPTION),
+            C: String(q.options.C).trim().slice(0, LIMITS.MAX_OPTION),
+            D: String(q.options.D).trim().slice(0, LIMITS.MAX_OPTION),
+          },
+          subject: (q.subject && String(q.subject).trim() ? String(q.subject).trim() : meta.subject).slice(0, LIMITS.MAX_SUBJECT),
+          image: safeImage || null,
+          order: i + j,
+        });
+      });
+      await fsRun(OperationType.WRITE, `exams/${id}/questions`, () => batch.commit());
+    }
+  }
+
+  cacheClear("published_exams");
+  cacheClear(`exam_${id}`);
+  cacheClear(`exam_q_${id}`);
   return id;
 }
 
@@ -292,9 +645,11 @@ export async function setExamStatus(examId, status) {
   await fsRun(OperationType.UPDATE, `exams/${examId}`, () =>
     updateDoc(doc(db, "exams", examId), { status, updatedAt: serverTimestamp() })
   );
+  cacheClear("published_exams");
+  cacheClear(`exam_${examId}`);
 }
 
-/** Deletes an exam and its question/key subcollections (attempts keep questionsSnapshot). */
+/** Deletes an exam and its question/key documents (attempts keep questionsSnapshot). */
 export async function deleteExamCascade(examId) {
   const [qs, ks] = await Promise.all([
     fsRun(OperationType.LIST, `exams/${examId}/questions`, () =>
@@ -314,17 +669,20 @@ export async function deleteExamCascade(examId) {
     ks.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
     await fsRun(OperationType.DELETE, `examKeys/${examId}/answers`, () => b.commit());
   }
-  await fsRun(OperationType.DELETE, `exams/${examId}`, () => deleteDoc(doc(db, "exams", examId)));
+  const finalBatch = writeBatch(db);
+  finalBatch.delete(doc(db, "examKeys", examId));
+  finalBatch.delete(doc(db, "exams", examId));
+  await fsRun(OperationType.DELETE, `exams/${examId}`, () => finalBatch.commit());
+  cacheClear("published_exams");
+  cacheClear(`exam_${examId}`);
+  cacheClear(`exam_q_${examId}`);
 }
 
-/** Duplicates an existing exam as a draft with all questions and keys copied. */
+/** Duplicates an existing exam as a Firestore draft with all questions and keys copied. */
 export async function duplicateExam(examId) {
-  const [exam, questions, keys] = await Promise.all([
-    getExam(examId),
-    getExamQuestions(examId),
-    getExamKeys(examId),
-  ]);
+  const [exam, keys] = await Promise.all([getExam(examId, false), getExamKeys(examId)]);
   if (!exam) throw new Error("Exam not found.");
+  const questions = await getExamQuestions(examId, exam, false);
   const marks = getExamMarks(exam);
   const merged = questions.map((q) => ({
     id: q.id,
@@ -340,6 +698,7 @@ export async function duplicateExam(examId) {
       title: `${exam.title} (Copy)`.slice(0, LIMITS.MAX_TITLE),
       description: exam.description || "",
       subject: exam.subject,
+      questionSource: "firestore",
       durationMinutes: exam.durationMinutes || LIMITS.DEFAULT_DURATION_MIN,
       marksPerQuestionMilli: marks.marksPerQuestionMilli,
       negativeMarkingMilli: marks.negativeMarkingMilli,
@@ -363,14 +722,18 @@ export async function getAttempt(examId, uid) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
-/** Lists all attempts belonging to a specific user (bounded at 100). */
+/** Lists all attempts belonging to a specific user (bounded at 100, cached in session). */
 export async function listUserAttempts(uid) {
   const snap = await fsRun(OperationType.LIST, "attempts", () =>
     getDocs(query(collection(db, "attempts"), where("uid", "==", uid), limit(100)))
   );
-  return snap.docs
+  const list = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => toMillis(b.submittedAt || b.startedAt) - toMillis(a.submittedAt || a.startedAt));
+  // Store lightweight summary entries in sessionStorage (skip huge questionsSnapshot arrays).
+  const compact = list.map(({ questionsSnapshot: _q, ...rest }) => rest);
+  sessionCacheSet(`user_attempts_${uid}`, compact);
+  return list;
 }
 
 /** Lists all attempts (admin only). */
@@ -466,11 +829,18 @@ export async function createAttemptAtomic({ exam, user, isAdmin, shuffleSeed, or
   if (startedMs) {
     setClockOffset(startedMs - Math.round((localBefore + Date.now()) / 2));
   }
+
+  const cachedProf = sessionCacheGet(`profile_${user.uid}`, PROFILE_CACHE_TTL_MS);
+  if (cachedProf) {
+    sessionCacheSet(`profile_${user.uid}`, { ...cachedProf, attemptsStarted: true, lastExamId: exam.id });
+  }
+  cacheClear(`user_attempts_${user.uid}`);
   return { id: snap.id, ...data };
 }
 
 /**
  * Refreshes the server clock offset when resuming an in-progress attempt on a new tab/device.
+ * Intended to run in the background so resuming never stalls the UI.
  */
 export async function syncServerClockOnResume(examId, uid) {
   const attemptRef = doc(db, "attempts", `${examId}_${uid}`);
@@ -520,6 +890,7 @@ export async function submitAttempt(examId, uid, { answers, marked, timeSpentPer
       updatedAt: serverTimestamp(),
     })
   );
+  cacheClear(`user_attempts_${uid}`);
 }
 
 /**
@@ -535,6 +906,7 @@ export async function saveAttemptGradeOnce(examId, uid, gradePayload) {
       updatedAt: serverTimestamp(),
     })
   );
+  cacheClear(`user_attempts_${uid}`);
 }
 
 /**
@@ -556,6 +928,8 @@ export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderbo
     gradedAt: serverTimestamp(),
   });
   await fsRun(OperationType.WRITE, `attempts/${examId}_${uid}`, () => batch.commit());
+  cacheClear(`user_attempts_${uid}`);
+  cacheClear(`lb_${examId}`);
 }
 
 /**
@@ -584,6 +958,7 @@ export async function createLeaderboardEntryOnce(examId, uid, entry) {
       gradedAt: serverTimestamp(),
     })
   );
+  cacheClear(`lb_${examId}`);
 }
 
 /**
@@ -629,4 +1004,6 @@ export async function resetStudentAttempt(examId, uid) {
   batch.delete(doc(db, "attempts", attemptId));
   batch.delete(doc(db, "leaderboard", examId, "entries", uid));
   await fsRun(OperationType.DELETE, `attempts/${attemptId}`, () => batch.commit());
+  cacheClear(`user_attempts_${uid}`);
+  cacheClear(`lb_${examId}`);
 }

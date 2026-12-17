@@ -1,18 +1,22 @@
 /**
  * Exam room controller (exam.html).
- * Features: pre-start confirmation gate, mandatory GPA check, atomic one-attempt creation,
- * server-clock-anchored timer, single-tab lock, debounced autosave (1.5s + flush on nav/hide/submit),
- * option strike-through, font-size controls, keyboard shortcuts, tab-switch warning,
- * late-submit reconciliation (preserving last saved answers past grace window), and grading kickoff.
+ * Features: early repo-question prefetch & parallel loading, pre-start confirmation gate,
+ * mandatory GPA check, atomic one-attempt creation, full-paper single-page layout (with
+ * All/Unanswered/Marked filter chips, IntersectionObserver active tracking, and smooth-
+ * scrolling palette), server-clock-anchored timer (non-blocking resume sync), single-tab
+ * lock, dirty-guarded 2.5s debounced autosave, option strike-through, font-size controls,
+ * keyboard shortcuts, tab-switch warning, late-submit reconciliation, and grading kickoff.
  */
 import {
   adminSaveVerifiedGrade,
   createAttemptAtomic,
   createLeaderboardEntryOnce,
   getAttempt,
+  getCachedExam,
   getExam,
   getExamKeys,
   getExamQuestions,
+  prefetchRepoQuestions,
   saveAttemptGradeOnce,
   saveAttemptProgress,
   saveStudentGpa,
@@ -23,7 +27,7 @@ import { buildLeaderboardPayload, gradeAttempt } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import { createQuestionPalette } from "./palette.js";
 import { buildAttemptOrder, generateSeed } from "./shuffle.js";
-import { getClockOffset } from "./state.js";
+import { cacheClear, getClockOffset } from "./state.js";
 import { createExamTimer } from "./timer.js";
 import {
   confirmModal,
@@ -51,7 +55,14 @@ import {
   toMillis,
 } from "./utils.js";
 
+// Start downloading repo-hosted questions immediately in parallel with Firebase auth.
+const initialUrlExamId = (new URLSearchParams(location.search).get("exam") || "").trim();
+if (isValidDocId(initialUrlExamId)) {
+  prefetchRepoQuestions(getCachedExam(initialUrlExamId));
+}
+
 const FONT_SCALES = ["0.9", "1", "1.15"];
+const AUTOSAVE_DEBOUNCE_MS = 2500;
 
 const state = {
   user: null,
@@ -73,8 +84,14 @@ const state = {
   tabSwitchCount: 0,
   currentIndex: 0,
   questionEnteredAt: 0,
+  paperFilter: "all", // all | unanswered | marked
+  cardRefs: [],
+  observer: null,
+  visibleIndices: new Set(),
+  suppressObserverUntil: 0,
   running: false,
   submitting: false,
+  dirty: false,
   saveRetries: 0,
   retryTimer: null,
   saveBlocked: false,
@@ -85,6 +102,10 @@ const state = {
   tabId: `tab-${Math.random().toString(36).slice(2, 10)}`,
   tabLocked: false,
 };
+
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 function showError(title, message) {
   $("examStartShell").hidden = true;
@@ -124,6 +145,7 @@ function showSubmitBanner(message, showRetry = false) {
         onClick: () => {
           state.saveRetries = 0;
           state.saveBlocked = false;
+          state.dirty = true;
           banner.hidden = true;
           flushSaveNow();
         },
@@ -160,9 +182,12 @@ function accumulateCurrentQuestionTime() {
 }
 
 async function performSave() {
-  if (!state.running || state.submitting || state.saveBlocked || !state.attempt) return;
+  if (!state.running || state.submitting || state.saveBlocked || !state.attempt || !state.dirty) {
+    return;
+  }
   clearTimeout(state.retryTimer);
   accumulateCurrentQuestionTime();
+  state.dirty = false;
 
   const snapshotAnswers = { ...state.answers };
   const snapshotMarked = Array.from(state.marked);
@@ -179,7 +204,9 @@ async function performSave() {
     });
     state.lastSavedAnswers = snapshotAnswers;
     state.saveRetries = 0;
-    setSaveStatus("saved", "Saved");
+    if (!state.dirty) {
+      setSaveStatus("saved", "Saved");
+    }
     hideSubmitBanner();
   } catch (err) {
     const inner = extractInnerError(err);
@@ -191,6 +218,7 @@ async function performSave() {
       showSubmitBanner(formatError(err), false);
       return;
     }
+    state.dirty = true;
     state.saveRetries += 1;
     if (state.saveRetries > 5) {
       setSaveStatus("offline", "Sync paused");
@@ -208,15 +236,17 @@ async function performSave() {
 
 const debouncedSave = debounce(() => {
   performSave();
-}, 1500);
+}, AUTOSAVE_DEBOUNCE_MS);
 
 function flushSaveNow() {
   debouncedSave.cancel();
+  if (!state.dirty) return Promise.resolve();
   return performSave();
 }
 
 function scheduleSave() {
   if (!state.running || state.submitting) return;
+  state.dirty = true;
   setSaveStatus("saving", "Unsaved...");
   debouncedSave();
 }
@@ -245,10 +275,10 @@ function setupFontControls() {
 
   apply(activeScale);
   document.querySelectorAll("[data-font-scale]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.onclick = () => {
       const s = btn.getAttribute("data-font-scale");
       if (FONT_SCALES.includes(s)) apply(s);
-    });
+    };
   });
 }
 
@@ -257,13 +287,47 @@ function setMobilePaletteOpen(open) {
   $("paletteScrim")?.classList.toggle("is-open", open);
 }
 
+function countAnswered() {
+  let n = 0;
+  for (const qid of state.order) {
+    if (state.answers[qid]) n += 1;
+  }
+  return n;
+}
+
+function updateActiveLabel() {
+  const label = $("activeQuestionLabel");
+  if (label) {
+    label.textContent = `Q${state.currentIndex + 1} / ${state.order.length}`;
+  }
+}
+
 function updateProgressAndPalette() {
   const total = state.order.length;
-  const answered = Object.keys(state.answers).filter((k) => Boolean(state.answers[k])).length;
+  const answered = countAnswered();
+  const unanswered = Math.max(0, total - answered);
+  const marked = state.marked.size;
+
   const counter = $("answeredCount");
   if (counter) counter.textContent = `Answered ${answered}/${total}`;
+  const mobileCounter = $("mobilePaletteCount");
+  if (mobileCounter) mobileCounter.textContent = `${answered}/${total}`;
   const fill = $("examProgressFill");
   if (fill) fill.style.width = total > 0 ? `${Math.round((answered / total) * 100)}%` : "0%";
+  const footer = $("footerSummary");
+  if (footer) {
+    footer.textContent = `Answered ${answered}/${total} · ${unanswered} unanswered · ${marked} marked`;
+  }
+
+  document.querySelectorAll("[data-paper-filter]").forEach((btn) => {
+    const mode = btn.getAttribute("data-paper-filter");
+    if (mode === "all") btn.textContent = `All (${total})`;
+    else if (mode === "unanswered") btn.textContent = `Unanswered (${unanswered})`;
+    else if (mode === "marked") btn.textContent = `Marked (${marked})`;
+    btn.setAttribute("aria-pressed", String(mode === state.paperFilter));
+  });
+
+  updateActiveLabel();
   state.palette?.update({
     order: state.order,
     currentIndex: state.currentIndex,
@@ -273,58 +337,271 @@ function updateProgressAndPalette() {
   });
 }
 
-function renderQuestion(animate = false) {
-  const qid = state.order[state.currentIndex];
-  const q = state.qMap.get(qid);
+function applyPaperFilter(mode) {
+  state.paperFilter = mode === "unanswered" || mode === "marked" ? mode : "all";
+  let visibleCount = 0;
+
+  for (let i = 0; i < state.cardRefs.length; i += 1) {
+    const ref = state.cardRefs[i];
+    const hasAns = Boolean(state.answers[ref.qid]);
+    const isMarked = state.marked.has(ref.qid);
+    const show =
+      state.paperFilter === "all" ||
+      (state.paperFilter === "unanswered" && !hasAns) ||
+      (state.paperFilter === "marked" && isMarked);
+    ref.card.hidden = !show;
+    if (!show) state.visibleIndices.delete(i);
+    else visibleCount += 1;
+  }
+
+  const emptyBox = $("paperEmptyFilter");
+  const emptyText = $("paperEmptyText");
+  if (emptyBox) {
+    emptyBox.hidden = visibleCount > 0;
+    if (emptyText && visibleCount === 0) {
+      emptyText.textContent =
+        state.paperFilter === "unanswered"
+          ? "Great job — you have answered every question."
+          : state.paperFilter === "marked"
+            ? "No questions are currently marked for review."
+            : "No questions available.";
+    }
+  }
+
+  updateProgressAndPalette();
+}
+
+function updateQuestionCard(idx) {
+  const ref = state.cardRefs[idx];
+  if (!ref) return;
+  const selectedKey = state.answers[ref.qid] || null;
+  const isMarked = state.marked.has(ref.qid);
+
+  ref.markedChip.hidden = !isMarked;
+  ref.markBtn.textContent = isMarked ? "Unmark" : "Mark for review";
+  ref.markBtn.setAttribute("aria-pressed", String(isMarked));
+  ref.clearBtn.disabled = !selectedKey;
+
+  for (let j = 0; j < ref.displayedOrder.length; j += 1) {
+    const canonicalKey = ref.displayedOrder[j];
+    const displayLetter = String.fromCharCode(65 + j);
+    const isSelected = selectedKey === canonicalKey;
+    const isStruck = state.struck.has(`${ref.qid}:${canonicalKey}`);
+    const optBtn = ref.optBtns[j];
+    const strikeBtn = ref.strikeBtns[j];
+    if (optBtn) {
+      optBtn.setAttribute("aria-checked", String(isSelected));
+      optBtn.classList.toggle("is-struck", isStruck);
+    }
+    if (strikeBtn) {
+      strikeBtn.setAttribute("aria-pressed", String(isStruck));
+      strikeBtn.setAttribute(
+        "aria-label",
+        isStruck ? `Restore option ${displayLetter}` : `Cross out option ${displayLetter}`
+      );
+      strikeBtn.title = isStruck ? "Restore option" : "Cross out option";
+    }
+  }
+}
+
+function setActiveIndex(nextIndex, { scroll = false } = {}) {
+  if (nextIndex < 0 || nextIndex >= state.order.length) return;
+  const prevIndex = state.currentIndex;
+  const qid = state.order[nextIndex];
+  const wasVisited = state.visited.has(qid);
   state.visited.add(qid);
 
-  const card = $("questionCard");
-  if (card && animate) {
-    card.classList.remove("is-entering");
-    void card.offsetWidth;
-    card.classList.add("is-entering");
-  }
-
-  $("questionCounter").textContent = `Question ${state.currentIndex + 1} / ${state.order.length}`;
-  const isMarked = state.marked.has(qid);
-  $("markedChip").hidden = !isMarked;
-  $("markBtn").textContent = isMarked ? "Unmark" : "Mark";
-
-  const subjChip = $("questionSubjectChip");
-  const subj = q?.subject || state.exam?.subject || "";
-  subjChip.textContent = subj;
-  subjChip.hidden = !subj;
-
-  $("questionText").textContent = q ? q.question : "This question is no longer available in the bank.";
-
-  const imgWrap = $("questionImageWrap");
-  const safeImg = sanitizeHttpUrl(q?.image);
-  if (safeImg) {
-    const img = el("img", {
-      src: safeImg,
-      alt: `Question ${state.currentIndex + 1} illustration`,
-      referrerpolicy: "no-referrer",
-    });
-    img.addEventListener("error", () => {
-      imgWrap.replaceChildren(el("div", { class: "question-image-fallback", text: "Image could not be loaded." }));
-    });
-    imgWrap.replaceChildren(img);
-    imgWrap.hidden = false;
+  if (nextIndex !== prevIndex) {
+    accumulateCurrentQuestionTime();
+    state.cardRefs[prevIndex]?.card.classList.remove("is-active");
+    state.currentIndex = nextIndex;
+    state.questionEnteredAt = Date.now();
+    state.cardRefs[nextIndex]?.card.classList.add("is-active");
+    updateActiveLabel();
+    if (!wasVisited) {
+      updateProgressAndPalette();
+    } else {
+      state.palette?.setCurrent(nextIndex);
+    }
   } else {
-    imgWrap.replaceChildren();
-    imgWrap.hidden = true;
+    state.cardRefs[nextIndex]?.card.classList.add("is-active");
+    if (!wasVisited) updateProgressAndPalette();
   }
 
-  const displayedOrder = state.optionMap[qid] || ["A", "B", "C", "D"];
-  const selectedKey = state.answers[qid] || null;
+  if (scroll) {
+    const ref = state.cardRefs[nextIndex];
+    if (ref) {
+      state.suppressObserverUntil = performance.now() + 550;
+      ref.card.scrollIntoView({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "start",
+      });
+    }
+  }
+}
 
-  const list = $("optionsList");
-  list.replaceChildren(
-    ...displayedOrder.map((canonicalKey, idx) => {
-      const displayLetter = String.fromCharCode(65 + idx);
+function setupScrollObserver() {
+  state.observer?.disconnect();
+  state.visibleIndices.clear();
+  if (typeof IntersectionObserver === "undefined") return;
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      let addedVisited = false;
+      for (const entry of entries) {
+        const idx = Number(entry.target.dataset.index);
+        if (!Number.isInteger(idx)) continue;
+        if (entry.isIntersecting && !entry.target.hidden) {
+          state.visibleIndices.add(idx);
+          const qid = state.order[idx];
+          if (qid && !state.visited.has(qid)) {
+            state.visited.add(qid);
+            addedVisited = true;
+          }
+        } else {
+          state.visibleIndices.delete(idx);
+        }
+      }
+
+      if (performance.now() < state.suppressObserverUntil) {
+        if (addedVisited) updateProgressAndPalette();
+        return;
+      }
+
+      if (state.visibleIndices.size > 0) {
+        let topIdx = Infinity;
+        for (const i of state.visibleIndices) {
+          if (i < topIdx && !state.cardRefs[i]?.card.hidden) topIdx = i;
+        }
+        if (Number.isFinite(topIdx) && topIdx !== state.currentIndex) {
+          setActiveIndex(topIdx, { scroll: false });
+          if (addedVisited) updateProgressAndPalette();
+          return;
+        }
+      }
+
+      if (addedVisited) updateProgressAndPalette();
+    },
+    { rootMargin: "-84px 0px -58% 0px", threshold: 0 }
+  );
+
+  for (const ref of state.cardRefs) {
+    observer.observe(ref.card);
+  }
+  state.observer = observer;
+}
+
+function selectOptionFor(idx, canonicalKey) {
+  if (!state.running || state.submitting) return;
+  const qid = state.order[idx];
+  if (!qid) return;
+  setActiveIndex(idx, { scroll: false });
+  if (state.answers[qid] === canonicalKey) return;
+  state.answers[qid] = canonicalKey;
+  updateQuestionCard(idx);
+  updateProgressAndPalette();
+  scheduleSave();
+}
+
+function clearOptionFor(idx) {
+  if (!state.running || state.submitting) return;
+  const qid = state.order[idx];
+  if (!qid || !state.answers[qid]) return;
+  setActiveIndex(idx, { scroll: false });
+  delete state.answers[qid];
+  updateQuestionCard(idx);
+  updateProgressAndPalette();
+  scheduleSave();
+}
+
+function toggleMarkFor(idx) {
+  if (!state.running || state.submitting) return;
+  const qid = state.order[idx];
+  if (!qid) return;
+  setActiveIndex(idx, { scroll: false });
+  if (state.marked.has(qid)) state.marked.delete(qid);
+  else state.marked.add(qid);
+  updateQuestionCard(idx);
+  updateProgressAndPalette();
+  scheduleSave();
+}
+
+function toggleStrikeFor(idx, canonicalKey) {
+  const qid = state.order[idx];
+  if (!qid) return;
+  setActiveIndex(idx, { scroll: false });
+  const strikeId = `${qid}:${canonicalKey}`;
+  if (state.struck.has(strikeId)) state.struck.delete(strikeId);
+  else state.struck.add(strikeId);
+  updateQuestionCard(idx);
+}
+
+function renderAllQuestions() {
+  const paper = $("questionPaper");
+  const total = state.order.length;
+  const frag = document.createDocumentFragment();
+  state.cardRefs = [];
+
+  for (let idx = 0; idx < total; idx += 1) {
+    const qid = state.order[idx];
+    const q = state.qMap.get(qid);
+    const displayedOrder = state.optionMap[qid] || ["A", "B", "C", "D"];
+    const selectedKey = state.answers[qid] || null;
+    const isMarked = state.marked.has(qid);
+    const subj = q?.subject || state.exam?.subject || "";
+    const qTextId = `q-text-${idx}`;
+
+    const markedChip = el("span", {
+      class: "chip-static chip-review",
+      text: "Marked for review",
+      hidden: !isMarked,
+    });
+    const subjChip = subj ? el("span", { class: "chip-static", text: subj }) : null;
+
+    const metaRow = el(
+      "div",
+      { class: "question-meta" },
+      el("span", { class: "question-number tnum", text: `Question ${idx + 1} / ${total}` }),
+      el("div", { class: "row", style: { gap: "8px" } }, markedChip, subjChip)
+    );
+
+    const qTextEl = el("div", {
+      class: "question-text",
+      id: qTextId,
+      text: q ? q.question : "This question is no longer available in the bank.",
+    });
+
+    let imgWrap = null;
+    const safeImg = sanitizeHttpUrl(q?.image);
+    if (safeImg) {
+      const wrap = el("div", { class: "question-image-wrap" });
+      const img = el("img", {
+        src: safeImg,
+        alt: `Question ${idx + 1} illustration`,
+        loading: "lazy",
+        decoding: "async",
+        referrerpolicy: "no-referrer",
+      });
+      img.addEventListener("error", () => {
+        wrap.replaceChildren(el("div", { class: "question-image-fallback", text: "Image could not be loaded." }));
+      });
+      wrap.append(img);
+      imgWrap = wrap;
+    }
+
+    const optBtns = [];
+    const strikeBtns = [];
+    const optionsList = el("div", {
+      class: "options-list",
+      role: "radiogroup",
+      "aria-labelledby": qTextId,
+    });
+
+    for (let j = 0; j < displayedOrder.length; j += 1) {
+      const canonicalKey = displayedOrder[j];
+      const displayLetter = String.fromCharCode(65 + j);
       const isSelected = selectedKey === canonicalKey;
-      const strikeId = `${qid}:${canonicalKey}`;
-      const isStruck = state.struck.has(strikeId);
+      const isStruck = state.struck.has(`${qid}:${canonicalKey}`);
       const optText = q?.options?.[canonicalKey] ?? "";
 
       const optBtn = el(
@@ -334,7 +611,7 @@ function renderQuestion(animate = false) {
           class: isStruck ? "option-btn is-struck" : "option-btn",
           role: "radio",
           "aria-checked": String(isSelected),
-          onClick: () => selectOption(canonicalKey),
+          onClick: () => selectOptionFor(idx, canonicalKey),
         },
         el("span", { class: "option-badge", "aria-hidden": "true", text: displayLetter }),
         el("span", { class: "option-text", text: optText })
@@ -348,74 +625,81 @@ function renderQuestion(animate = false) {
           "aria-pressed": String(isStruck),
           "aria-label": isStruck ? `Restore option ${displayLetter}` : `Cross out option ${displayLetter}`,
           title: isStruck ? "Restore option" : "Cross out option",
-          onClick: () => {
-            if (state.struck.has(strikeId)) state.struck.delete(strikeId);
-            else state.struck.add(strikeId);
-            renderQuestion(false);
-          },
+          onClick: () => toggleStrikeFor(idx, canonicalKey),
         },
         icon("strike", 16)
       );
 
-      return el("div", { class: "option-row" }, optBtn, strikeBtn);
-    })
-  );
+      optBtns.push(optBtn);
+      strikeBtns.push(strikeBtn);
+      optionsList.append(el("div", { class: "option-row" }, optBtn, strikeBtn));
+    }
 
-  $("prevBtn").disabled = state.currentIndex <= 0;
-  $("nextBtn").disabled = state.currentIndex >= state.order.length - 1;
-  $("clearBtn").disabled = !selectedKey;
-  $("saveNextBtn").textContent =
-    state.currentIndex >= state.order.length - 1 ? "Save & Finish" : "Save & Next";
+    const clearBtn = el("button", {
+      type: "button",
+      class: "btn btn-ghost btn-sm",
+      text: "Clear",
+      disabled: !selectedKey,
+      onClick: () => clearOptionFor(idx),
+    });
 
+    const markBtn = el("button", {
+      type: "button",
+      class: "btn btn-secondary btn-sm",
+      text: isMarked ? "Unmark" : "Mark for review",
+      "aria-pressed": String(isMarked),
+      onClick: () => toggleMarkFor(idx),
+    });
+
+    const card = el(
+      "article",
+      {
+        class: idx === state.currentIndex ? "question-card is-active" : "question-card",
+        id: `q-card-${idx}`,
+        dataset: { index: String(idx), qid },
+        onClick: () => setActiveIndex(idx, { scroll: false }),
+      },
+      metaRow,
+      qTextEl,
+      imgWrap,
+      optionsList,
+      el("div", { class: "question-card-actions" }, clearBtn, markBtn)
+    );
+
+    state.cardRefs.push({
+      card,
+      qid,
+      displayedOrder,
+      optBtns,
+      strikeBtns,
+      clearBtn,
+      markBtn,
+      markedChip,
+    });
+    frag.append(card);
+  }
+
+  paper.replaceChildren(frag);
+  if (state.order[0]) state.visited.add(state.order[0]);
   updateProgressAndPalette();
-}
-
-function selectOption(canonicalKey) {
-  if (!state.running || state.submitting) return;
-  const qid = state.order[state.currentIndex];
-  if (state.answers[qid] === canonicalKey) return;
-  state.answers[qid] = canonicalKey;
-  renderQuestion(false);
-  scheduleSave();
-}
-
-function clearOption() {
-  if (!state.running || state.submitting) return;
-  const qid = state.order[state.currentIndex];
-  if (!state.answers[qid]) return;
-  delete state.answers[qid];
-  renderQuestion(false);
-  scheduleSave();
-}
-
-function toggleMark() {
-  if (!state.running || state.submitting) return;
-  const qid = state.order[state.currentIndex];
-  if (state.marked.has(qid)) state.marked.delete(qid);
-  else state.marked.add(qid);
-  renderQuestion(false);
-  scheduleSave();
+  setupScrollObserver();
 }
 
 function goToIndex(nextIndex) {
   if (!state.running || state.submitting) return;
   if (nextIndex < 0 || nextIndex >= state.order.length) return;
-  if (nextIndex === state.currentIndex) {
-    setMobilePaletteOpen(false);
-    return;
-  }
-  accumulateCurrentQuestionTime();
-  state.currentIndex = nextIndex;
-  state.questionEnteredAt = Date.now();
   setMobilePaletteOpen(false);
-  renderQuestion(true);
-  debouncedSave.flush();
+  if (state.cardRefs[nextIndex]?.card.hidden) {
+    applyPaperFilter("all");
+  }
+  setActiveIndex(nextIndex, { scroll: true });
+  if (state.dirty) flushSaveNow();
 }
 
 function openSubmitConfirm() {
   if (!state.running || state.submitting) return;
   const total = state.order.length;
-  const answered = Object.keys(state.answers).filter((k) => Boolean(state.answers[k])).length;
+  const answered = countAnswered();
   const unanswered = total - answered;
   const marked = state.marked.size;
 
@@ -474,6 +758,9 @@ function cleanupSession() {
   debouncedSave.cancel();
   clearTimeout(state.retryTimer);
   state.timer?.stop();
+  state.observer?.disconnect();
+  state.observer = null;
+  state.visibleIndices.clear();
   window.removeEventListener("beforeunload", onBeforeUnload);
   document.removeEventListener("visibilitychange", onVisibilityChange);
   window.removeEventListener("blur", onWindowBlur);
@@ -487,6 +774,11 @@ function cleanupSession() {
   state.channel = null;
 }
 
+function setSubmitButtonsLoading(loading) {
+  setButtonLoading($("headerSubmitBtn"), loading);
+  setButtonLoading($("footerSubmitBtn"), loading);
+}
+
 async function handleSubmit(autoSubmitted = false) {
   if (state.submitting || !state.attempt) return;
   state.submitting = true;
@@ -494,8 +786,7 @@ async function handleSubmit(autoSubmitted = false) {
   clearTimeout(state.retryTimer);
   accumulateCurrentQuestionTime();
 
-  const submitBtn = $("headerSubmitBtn");
-  setButtonLoading(submitBtn, true);
+  setSubmitButtonsLoading(true);
   hideSubmitBanner();
 
   const durationSec = Number(state.attempt.durationMinutes || state.exam.durationMinutes || LIMITS.DEFAULT_DURATION_MIN) * 60;
@@ -562,11 +853,12 @@ async function handleSubmit(autoSubmitted = false) {
       }
       if (!latest || latest.status !== "submitted") {
         state.submitting = false;
-        setButtonLoading(submitBtn, false);
+        setSubmitButtonsLoading(false);
         showSubmitBanner(
           `Could not submit exam: ${formatError(err)} Please click Submit again once your connection is steady.`,
           false
         );
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
         return;
       }
     }
@@ -614,7 +906,7 @@ async function handleSubmit(autoSubmitted = false) {
 
 function onBeforeUnload(e) {
   if (!state.running || state.submitting) return;
-  debouncedSave.flush();
+  if (state.dirty) flushSaveNow();
   e.preventDefault();
   e.returnValue = "";
 }
@@ -630,13 +922,10 @@ function recordTabSwitch() {
   if (!document.querySelector(".modal-backdrop")) {
     const modal = openModal({
       title: "Tab switch detected",
-      content: el(
-        "p",
-        {
-          class: "muted text-sm",
-          text: `Leaving the exam tab has been recorded (${state.tabSwitchCount} time${state.tabSwitchCount === 1 ? "" : "s"}). Please stay on this tab until you submit.`,
-        }
-      ),
+      content: el("p", {
+        class: "muted text-sm",
+        text: `Leaving the exam tab has been recorded (${state.tabSwitchCount} time${state.tabSwitchCount === 1 ? "" : "s"}). Please stay on this tab until you submit.`,
+      }),
       actions: [
         el("button", {
           type: "button",
@@ -653,8 +942,8 @@ function onVisibilityChange() {
   if (!state.running || state.submitting) return;
   if (document.hidden) {
     accumulateCurrentQuestionTime();
-    debouncedSave.flush();
     recordTabSwitch();
+    if (state.dirty) flushSaveNow();
   } else {
     state.questionEnteredAt = Date.now();
   }
@@ -670,7 +959,7 @@ function onWindowBlur() {
 function onWindowOnline() {
   if (!state.running || state.submitting || state.saveBlocked) return;
   state.saveRetries = 0;
-  flushSaveNow();
+  if (state.dirty) flushSaveNow();
 }
 
 function onKeyDown(e) {
@@ -688,7 +977,7 @@ function onKeyDown(e) {
   } else if (key === "ArrowRight") {
     e.preventDefault();
     goToIndex(state.currentIndex + 1);
-  } else if (key === "Enter") {
+  } else if (key === "Enter" && tag !== "BUTTON" && tag !== "A") {
     e.preventDefault();
     if (state.currentIndex < state.order.length - 1) {
       goToIndex(state.currentIndex + 1);
@@ -697,20 +986,20 @@ function onKeyDown(e) {
     }
   } else if (key === "m" || key === "M") {
     e.preventDefault();
-    toggleMark();
+    toggleMarkFor(state.currentIndex);
   } else if (key === "c" || key === "C") {
     e.preventDefault();
-    clearOption();
+    clearOptionFor(state.currentIndex);
   } else if (/^[1-4]$/.test(key)) {
     e.preventDefault();
     const qid = state.order[state.currentIndex];
     const displayed = state.optionMap[qid] || ["A", "B", "C", "D"];
-    selectOption(displayed[Number(key) - 1]);
+    selectOptionFor(state.currentIndex, displayed[Number(key) - 1]);
   } else if (/^[a-dA-D]$/.test(key)) {
     e.preventDefault();
     const qid = state.order[state.currentIndex];
     const displayed = state.optionMap[qid] || ["A", "B", "C", "D"];
-    selectOption(displayed[key.toUpperCase().charCodeAt(0) - 65]);
+    selectOptionFor(state.currentIndex, displayed[key.toUpperCase().charCodeAt(0) - 65]);
   }
 }
 
@@ -750,19 +1039,15 @@ function initSingleTabLock() {
 
 function wireRunnerControls() {
   setupFontControls();
-  $("prevBtn").onclick = () => goToIndex(state.currentIndex - 1);
-  $("nextBtn").onclick = () => goToIndex(state.currentIndex + 1);
-  $("clearBtn").onclick = () => clearOption();
-  $("markBtn").onclick = () => toggleMark();
-  $("saveNextBtn").onclick = () => {
-    if (state.currentIndex >= state.order.length - 1) {
-      flushSaveNow();
-      openSubmitConfirm();
-    } else {
-      goToIndex(state.currentIndex + 1);
-    }
+  document.querySelectorAll("[data-paper-filter]").forEach((btn) => {
+    btn.onclick = () => applyPaperFilter(btn.getAttribute("data-paper-filter") || "all");
+  });
+  $("showAllQuestionsBtn").onclick = () => applyPaperFilter("all");
+  $("backToTopBtn").onclick = () => {
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   };
   $("headerSubmitBtn").onclick = () => openSubmitConfirm();
+  $("footerSubmitBtn").onclick = () => openSubmitConfirm();
   $("openPaletteBtn").onclick = () => setMobilePaletteOpen(true);
   $("closePaletteBtn").onclick = () => setMobilePaletteOpen(false);
   $("paletteScrim").onclick = () => setMobilePaletteOpen(false);
@@ -796,6 +1081,8 @@ function enterRunner(attempt) {
   state.timeSpent = { ...(attempt.timeSpentPerQuestion || {}) };
   state.tabSwitchCount = Number(attempt.tabSwitchCount || 0);
   state.currentIndex = 0;
+  state.paperFilter = "all";
+  state.dirty = false;
   state.questionEnteredAt = Date.now();
   state.running = true;
 
@@ -816,7 +1103,7 @@ function enterRunner(attempt) {
   state.palette.init(state.order);
 
   wireRunnerControls();
-  renderQuestion(false);
+  renderAllQuestions();
 
   window.addEventListener("beforeunload", onBeforeUnload);
   document.addEventListener("visibilitychange", onVisibilityChange);
@@ -884,7 +1171,8 @@ function showStartGate() {
         marks.negativeMarkingMilli > 0
           ? `Each wrong answer deducts ${formatMilli(marks.negativeMarkingMilli)} marks.`
           : "There is no negative marking for wrong answers.",
-        "Every answer selection is automatically saved to Firebase.",
+        "All questions appear on one scrollable page; use the palette to jump directly to any number.",
+        "Your selections are automatically saved in the background for safe resume.",
         "Final score combines your exam marks with your saved GPA marks (out of 10).",
       ];
   $("startInstructions").replaceChildren(...instructions.map((line) => el("li", { text: line })));
@@ -918,6 +1206,10 @@ function showStartGate() {
       });
       enterRunner(created);
     } catch (err) {
+      if (extractInnerError(err).includes("Missing or insufficient permissions")) {
+        cacheClear(`exam_${state.examId}`);
+        cacheClear("published_exams");
+      }
       // If an attempt was already created in another tab, reload it seamlessly.
       const existing = await getAttempt(state.examId, state.user.uid).catch(() => null);
       if (existing) {
@@ -936,7 +1228,8 @@ function showStartGate() {
 
 watchAuth({
   mode: "student",
-  onReady: async ({ user, profile, isAdmin }) => {
+  deferRelease: true,
+  onReady: async ({ user, profile, isAdmin, release }) => {
     state.user = user;
     state.profile = profile;
     state.isAdmin = isAdmin;
@@ -945,11 +1238,20 @@ watchAuth({
     const examId = (params.get("exam") || "").trim();
     if (!isValidDocId(examId)) {
       showError("Invalid exam link", "The requested exam identifier is missing or invalid.");
+      release();
       return;
     }
     state.examId = examId;
 
     try {
+      const cachedExam = getCachedExam(examId);
+      const prefetchedQuestions = cachedExam
+        ? getExamQuestions(examId, cachedExam).then(
+            (data) => ({ ok: true, data }),
+            (error) => ({ ok: false, error })
+          )
+        : null;
+
       const [exam, existingAttempt] = await Promise.all([
         getExam(examId),
         getAttempt(examId, user.uid),
@@ -961,6 +1263,7 @@ watchAuth({
           return;
         }
         showError("Exam not found", "This exam may have been removed by the administrator.");
+        release();
         return;
       }
 
@@ -971,12 +1274,28 @@ watchAuth({
 
       if (exam.status !== "published" && !isAdmin && !existingAttempt) {
         showError("Exam unavailable", "This exam is currently not published for students.");
+        release();
         return;
       }
 
-      const questions = await getExamQuestions(examId);
-      if (!questions.length) {
+      let questions;
+      const sameVersion = Boolean(
+        cachedExam &&
+          cachedExam.questionSource === exam.questionSource &&
+          cachedExam.questionsPath === exam.questionsPath &&
+          toMillis(cachedExam.updatedAt) === toMillis(exam.updatedAt)
+      );
+      if (prefetchedQuestions && sameVersion) {
+        const outcome = await prefetchedQuestions;
+        if (outcome.ok) questions = outcome.data;
+        else throw outcome.error;
+      } else {
+        questions = await getExamQuestions(examId, exam);
+      }
+
+      if (!Array.isArray(questions) || !questions.length) {
         showError("No questions yet", "This exam does not have any questions uploaded yet.");
+        release();
         return;
       }
 
@@ -986,14 +1305,18 @@ watchAuth({
       cacheQuestionsLocally(examId, questions);
 
       if (existingAttempt) {
-        await syncServerClockOnResume(examId, user.uid);
         enterRunner(existingAttempt);
+        release();
+        // Sync server clock offset in the background; timer reads getClockOffset() on every tick.
+        syncServerClockOnResume(examId, user.uid);
         return;
       }
 
+      showStartGate();
+      release();
+
       // Enforce mandatory GPA before the student's first exam
       if (!hasValidGpa(profile) && !isAdmin) {
-        showStartGate();
         openGpaModal({
           required: true,
           onSave: async (calc) => {
@@ -1001,12 +1324,10 @@ watchAuth({
             state.profile = { ...state.profile, gpa: calc };
           },
         });
-        return;
       }
-
-      showStartGate();
     } catch (err) {
       showError("Could not load exam", formatError(err));
+      release();
     }
   },
 });

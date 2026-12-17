@@ -85,7 +85,10 @@ jobs:
             echo "Checking $f"
             node --input-type=module --check < "$f"
           done
-          python3 -m json.tool _site/data/questions.sample.json > /dev/null
+          find _site/data -type f -name '*.json' -print0 | while IFS= read -r -d '' jf; do
+            echo "Validating JSON: $jf"
+            python3 -m json.tool "$jf" > /dev/null
+          done
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

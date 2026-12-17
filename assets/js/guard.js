@@ -71,6 +71,7 @@ export async function performSignOut() {
  */
 export function watchAuth({
   mode,
+  deferRelease = false,
   onReady,
   onSignedOut,
   onUnverified,
@@ -90,10 +91,12 @@ export function watchAuth({
     return () => {};
   }
 
-  // Handle Google signInWithRedirect return on GitHub Pages (outside iframe)
-  getRedirectResult(auth).catch((err) => {
-    if (onRedirectError) onRedirectError(formatError(err));
-  });
+  // Handle Google signInWithRedirect return on GitHub Pages (only needed on index landing)
+  if (mode === "index") {
+    getRedirectResult(auth).catch((err) => {
+      if (onRedirectError) onRedirectError(formatError(err));
+    });
+  }
 
   let activeRun = 0;
   return onAuthStateChanged(auth, async (user) => {
@@ -108,12 +111,15 @@ export function watchAuth({
       return;
     }
 
-    try {
-      await reload(user);
-    } catch {
-      // Offline or transient failure: continue with cached token state
+    // Only force a network reload when the cached token is still unverified.
+    if (!user.emailVerified) {
+      try {
+        await reload(user);
+      } catch {
+        // Offline or transient failure: continue with cached token state
+      }
+      if (runId !== activeRun) return;
     }
-    if (runId !== activeRun) return;
 
     const current = auth.currentUser || user;
     if (!current.emailVerified) {
@@ -134,17 +140,26 @@ export function watchAuth({
       return;
     }
 
+    if (mode === "index" && admin && params.get("view") !== "student") {
+      location.replace("./admin.html");
+      return;
+    }
+
     try {
       const profile = await syncUserProfile(current);
       if (runId !== activeRun) return;
 
-      if (mode === "index" && admin && params.get("view") !== "student") {
-        location.replace("./admin.html");
-        return;
-      }
-
       if (onReady) {
-        await onReady({ user: current, profile, isAdmin: admin });
+        const pending = onReady({
+          user: current,
+          profile,
+          isAdmin: admin,
+          release: releaseAuthGate,
+        });
+        if (!deferRelease) {
+          releaseAuthGate();
+        }
+        await pending;
       }
     } catch (err) {
       if (runId !== activeRun) return;

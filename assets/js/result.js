@@ -203,11 +203,11 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
   let lastErr = null;
   for (let i = 0; i < 3; i += 1) {
     try {
-      const [exam, remoteQuestions, keys] = await Promise.all([
+      const [exam, keys] = await Promise.all([
         getExam(examId).catch(() => null),
-        getExamQuestions(examId).catch(() => []),
         getExamKeys(examId),
       ]);
+      const remoteQuestions = await getExamQuestions(examId, exam).catch(() => []);
       const questions = remoteQuestions.length ? remoteQuestions : loadCachedQuestions(examId) || [];
       const grade = gradeAttempt({ attempt, questions, keys, exam });
       const lbPayload = buildLeaderboardPayload(
@@ -389,11 +389,11 @@ function renderGradedResult({ attempt, isAdmin, viewingOther, user }) {
         onClick: async () => {
           setButtonLoading(verifyBtn, true);
           try {
-            const [exam, questions, keys] = await Promise.all([
-              getExam(attempt.examId).catch(() => null),
-              getExamQuestions(attempt.examId).catch(() => []),
+            const [exam, keys] = await Promise.all([
+              getExam(attempt.examId, false).catch(() => null),
               getExamKeys(attempt.examId),
             ]);
+            const questions = await getExamQuestions(attempt.examId, exam, false).catch(() => []);
             const fresh = gradeAttempt({ attempt, questions, keys, exam });
             const mismatch = hasScoreMismatch(attempt, fresh);
             const verifiedGrade = { ...fresh, verified: true, scoreMismatch: mismatch };

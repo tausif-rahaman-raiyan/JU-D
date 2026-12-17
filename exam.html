@@ -6,6 +6,10 @@
   <title>Exam — JU-D Exam Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="modulepreload" href="./assets/js/firebase-config.js">
+  <link rel="modulepreload" href="./assets/js/firebase-init.js">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="./assets/css/tokens.css">
   <link rel="stylesheet" href="./assets/css/base.css">
@@ -27,7 +31,7 @@
   </script>
 </head>
 <body>
-  <a class="skip-link" href="#mainContent">Skip to question</a>
+  <a class="skip-link" href="#mainContent">Skip to questions</a>
 
   <div class="auth-gate-loader" role="status" aria-live="polite">
     <div class="auth-gate-inner">
@@ -123,7 +127,8 @@
           </div>
 
           <button type="button" class="btn btn-secondary btn-icon-sm mobile-palette-btn" id="openPaletteBtn" aria-label="Open question palette">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+            <span id="mobilePaletteCount" class="mono tnum">0/0</span>
           </button>
 
           <button type="button" class="btn btn-danger btn-sm" id="headerSubmitBtn">
@@ -138,42 +143,41 @@
     </header>
 
     <main id="mainContent" class="container exam-layout">
-      <section class="question-stage" aria-label="Current question">
+      <section class="question-stage" aria-label="Exam question paper">
         <div id="submitErrorBanner" class="banner banner-danger" hidden></div>
 
-        <article class="question-card" id="questionCard">
-          <div class="question-meta">
-            <span class="question-number tnum" id="questionCounter">Question 1 / 1</span>
-            <div class="row" style="gap:8px;">
-              <span class="chip-static chip-review" id="markedChip" hidden>Marked for review</span>
-              <span class="chip-static" id="questionSubjectChip"></span>
-            </div>
+        <div class="paper-toolbar" role="region" aria-label="Filter questions">
+          <div class="chip-group" role="group" aria-label="Show questions">
+            <button type="button" class="chip" data-paper-filter="all" aria-pressed="true">All (0)</button>
+            <button type="button" class="chip" data-paper-filter="unanswered" aria-pressed="false">Unanswered (0)</button>
+            <button type="button" class="chip" data-paper-filter="marked" aria-pressed="false">Marked (0)</button>
           </div>
-
-          <div class="question-text" id="questionText"></div>
-          <div id="questionImageWrap" class="question-image-wrap" hidden></div>
-
-          <div class="options-list" id="optionsList" role="radiogroup" aria-labelledby="questionText"></div>
-        </article>
-
-        <div class="exam-actions-bar">
-          <div class="row" style="gap:8px;">
-            <button type="button" class="btn btn-secondary" id="prevBtn">Previous</button>
-            <button type="button" class="btn btn-ghost" id="clearBtn">Clear</button>
-            <button type="button" class="btn btn-secondary" id="markBtn">Mark</button>
-          </div>
-          <div class="row" style="gap:8px;">
-            <button type="button" class="btn btn-secondary" id="nextBtn">Next</button>
-            <button type="button" class="btn btn-primary" id="saveNextBtn">Save &amp; Next</button>
-          </div>
+          <span class="text-xs muted mono tnum paper-active-label" id="activeQuestionLabel">Q1 / 1</span>
         </div>
 
         <div class="shortcut-hint" aria-label="Keyboard shortcuts">
           <span><kbd>A</kbd>-<kbd>D</kbd> or <kbd>1</kbd>-<kbd>4</kbd> select</span>
-          <span><kbd>←</kbd> <kbd>→</kbd> navigate</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> prev / next</span>
           <span><kbd>M</kbd> mark</span>
           <span><kbd>C</kbd> clear</span>
           <span><kbd>Enter</kbd> next</span>
+        </div>
+
+        <div id="questionPaper" class="question-paper" aria-label="All exam questions"></div>
+
+        <div id="paperEmptyFilter" class="card stack-3" style="align-items:center;text-align:center;padding-block:40px;" hidden>
+          <p class="muted text-sm" id="paperEmptyText">No questions match this filter.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="showAllQuestionsBtn">Show all questions</button>
+        </div>
+
+        <div class="exam-submit-footer">
+          <span class="text-sm muted tnum" id="footerSummary">Answered 0/0 · 0 unanswered · 0 marked</span>
+          <div class="row-wrap" style="gap:8px;">
+            <button type="button" class="btn btn-secondary" id="backToTopBtn">Back to top</button>
+            <button type="button" class="btn btn-danger" id="footerSubmitBtn">
+              <span class="btn-label">Submit Exam</span>
+            </button>
+          </div>
         </div>
       </section>
 

@@ -1,0 +1,86 @@
+{
+  "exam": {
+    "id": "bio-sample-01",
+    "title": "JU-D Biology Sample Test (Botany & Zoology)",
+    "description": "Public repo-hosted question file (answers and explanations stay protected in Firebase).",
+    "subject": "Botany",
+    "durationMinutes": 50,
+    "totalQuestions": 5,
+    "marksPerQuestion": 1.125,
+    "negativeMarking": 0.25,
+    "shuffleQuestions": true,
+    "shuffleOptions": true,
+    "instructions": [
+      "Each correct answer awards 1.125 marks.",
+      "Each wrong answer deducts 0.25 marks; skipped questions carry 0.",
+      "The timer cannot be paused once started."
+    ]
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "question": "কোষের শক্তিঘর (Powerhouse of the cell) বলা হয় কোন অঙ্গাণুকে?",
+      "subject": "Botany",
+      "options": {
+        "A": "রাইবোজোম",
+        "B": "মাইটোকন্ড্রিয়া",
+        "C": "গলগি বডি",
+        "D": "লাইসোজোম"
+      },
+      "image": null,
+      "order": 0
+    },
+    {
+      "id": "q2",
+      "question": "C4 উদ্ভিদে সালোকসংশ্লেষণের প্রথম স্থায়ী পদার্থ কোনটি?",
+      "subject": "Botany",
+      "options": {
+        "A": "৩-ফসফোগ্লিসারিক অ্যাসিড (3-PGA)",
+        "B": "অক্সালোঅ্যাসিটিক অ্যাসিড (OAA)",
+        "C": "পাইরুভিক অ্যাসিড",
+        "D": "গ্লুকোজ"
+      },
+      "image": null,
+      "order": 1
+    },
+    {
+      "id": "q3",
+      "question": "Which plant tissue is primarily responsible for transporting water and dissolved minerals from roots to leaves?",
+      "subject": "Botany",
+      "options": {
+        "A": "Phloem",
+        "B": "Collenchyma",
+        "C": "Xylem",
+        "D": "Sclerenchyma"
+      },
+      "image": null,
+      "order": 2
+    },
+    {
+      "id": "q4",
+      "question": "মানব হৃৎপিণ্ডের কোন প্রকোষ্ঠের প্রাচীর সবচেয়ে পুরু?",
+      "subject": "Zoology",
+      "options": {
+        "A": "ডান অলিন্দ",
+        "B": "বাম অলিন্দ",
+        "C": "ডান নিলয়",
+        "D": "বাম নিলয়"
+      },
+      "image": null,
+      "order": 3
+    },
+    {
+      "id": "q5",
+      "question": "Which blood group is known as the universal donor for red blood cells?",
+      "subject": "Zoology",
+      "options": {
+        "A": "AB+",
+        "B": "O+",
+        "C": "O-",
+        "D": "A-"
+      },
+      "image": null,
+      "order": 4
+    }
+  ]
+}

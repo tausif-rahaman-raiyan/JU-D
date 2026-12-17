@@ -14,7 +14,7 @@ A zero-build, pure HTML/CSS/ES-module online exam platform for **Jahangirnagar U
 - **Student Home (`index.html`)**: Split-screen Calm Focus authentication (Sign In, Sign Up, Google sign-in with redirect fallback, Forgot password with cooldown, Email verification screen with 60s resend cooldown), followed by a live list of published exams with subject chips (`All`, `Botany`, `Zoology`, `Chem 1st`, `Chem 2nd`, `IQ`, `Bengali`, `English`), search, skeletons, and attempt status badges.
 - **Mandatory GPA System**: `gpaMarks = SSC × 0.75 + HSC × 1.25` (max `10.00`), computed using integer arithmetic and rounded to 2 decimals. Students must save SSC/HSC GPA before starting their first exam; it locks once the first attempt starts (admin can still edit it anytime).
 - **Integer Milli-Marks & Result /100 (`result.html`)**: Default JU-D preset is **80 questions × 1.125 = 90 marks** (`1125` milli-marks per question, `-250` milli-marks negative marking, 50 min) plus **10 GPA marks = 100**. Full `questionsSnapshot` is saved after submission so review stays intact even if an exam is later edited or deleted.
-- **Exam Runner (`exam.html`)**: Pre-start confirmation gate, atomic one-attempt creation (`attempts/{examId}_{uid}`), server-clock-anchored timer (amber at 10 min, red pulse at 5 min, warnings at 10/5/1 min), single-tab `BroadcastChannel` lock, debounced 1.5s autosave with offline persistence, question palette (5 states + mobile bottom sheet), option strike-through, font-size switcher, keyboard shortcuts (`A–D`/`1–4`, `←`/`→`, `M`, `C`, `Enter`), tab-switch warning, and late-submit reconciliation.
+- **Exam Runner (`exam.html`)**: Pre-start confirmation gate, atomic one-attempt creation (`attempts/{examId}_{uid}`), full-paper single-page layout with filter chips (`All`, `Unanswered`, `Marked`), server-clock-anchored timer (amber at 10 min, red pulse at 5 min, warnings at 10/5/1 min), single-tab `BroadcastChannel` lock, debounced 2.5s autosave with offline persistence, smooth-scrolling question palette (5 states + mobile bottom sheet), option strike-through, font-size switcher, keyboard shortcuts (`A–D`/`1–4`, `←`/`→`, `M`, `C`, `Enter`), tab-switch warning, and late-submit reconciliation.
 - **History & Leaderboards (`history.html`, `leaderboard.html`)**: Full attempt archive plus per-exam and overall leaderboards ranked by total score desc → time taken asc → submission time asc.
 
 ---
@@ -131,11 +131,25 @@ Download a template directly inside **Admin Console → Create / Edit Exam**, or
 
 Valid `subject` values: `Botany`, `Zoology`, `Chem 1st`, `Chem 2nd`, `IQ`, `Bengali`, `English`.
 
+### Hosting Questions in Your GitHub Repo (Fast Mode)
+
+To avoid loading 80+ question documents from Firestore on every exam start, choose **GitHub Repo — `data/exams/*.json` (Fastest)** in **Admin Console → Create / Edit Exam** (this is the default):
+
+1. Import or write your questions (including `answer` and `explanation`) in the editor as usual.
+2. Click **Save & Download Repo JSON**.
+   - **0 question documents** are uploaded to Firebase.
+   - Only **1 metadata doc** (`exams/{examId}`) and **1 private answer-key bundle doc** (`examKeys/{examId}`) are saved in Firestore so answers remain hidden from your public GitHub repository.
+   - A stripped public file `<examId>.json` (with all `answer` and `explanation` fields removed) downloads automatically.
+3. Upload that file into `data/exams/<examId>.json` in your repository (see `data/exams/bio-sample-01.json` for an example) and wait ~1 minute for GitHub Pages to deploy, then publish the exam.
+4. Students load the full question paper in a single cached static fetch from GitHub Pages; only their attempt progress and submitted answers are written to Firestore.
+
+If you ever need to publish an exam immediately without pushing to GitHub, switch **Question storage** to **Firebase Database**.
+
 ---
 
 ## 6. Spark (Free Plan) Quotas & Security Notes
 
-- **Spark daily limits**: 50,000 reads, 20,000 writes, 20,000 deletes, 1 GiB storage. All list queries are bounded (`limit(100)`–`limit(500)`), autosaves are debounced to 1.5s, and leaderboards are cached in session memory (45s) and capped to 25 exams in the overall view.
+- **Spark daily limits**: 50,000 reads, 20,000 writes, 20,000 deletes, 1 GiB storage. All list queries are bounded (`limit(100)`–`limit(500)`), repo-hosted exams use 0 Firestore reads for questions, answer keys are bundled into a single `examKeys/{examId}` doc (1 read on submit), autosaves are debounced to 2.5s, and leaderboards are cached in session memory (45s) and capped to 25 exams in the overall view.
 - **Provisional vs. Verified scores (Spark trade-off)**: Because the Spark plan does not include Cloud Functions triggers, once a student submits (`status = "submitted"`), their `answers` become permanently immutable and the browser grades the attempt once (`verified: false`) and writes one leaderboard entry (`verified: false`). Students cannot alter submitted answers, spoof GPA, or exceed `totalMarksMilli`. In **Admin Console → Attempts**, click **Recalculate & verify** to re-grade against immutable answers + `examKeys`, flag any tampered provisional scores (`scoreMismatch: true`), and mark valid rows `verified: true`.
 - **Firebase App Check (recommended)**: In **Firebase Console → App Check**, register your site with reCAPTCHA v3 (or Enterprise) and enable enforcement for Firestore once verified so only your web origin can send requests.
 - **Known limitations**:

@@ -155,7 +155,7 @@ watchAuth({
 
       // Lazily populate ranks (capped to first 20 exams to conserve Firestore reads).
       const examIds = Array.from(rankNodesByExam.keys()).slice(0, 20);
-      await Promise.allSettled(
+      Promise.allSettled(
         examIds.map(async (examId) => {
           const rows = await getExamLeaderboard(examId);
           const idx = rows.findIndex((r) => r.uid === user.uid);

@@ -80,6 +80,18 @@
           "enum": ["Botany", "Zoology", "Chem 1st", "Chem 2nd", "IQ", "Bengali", "English"],
           "description": "Primary JU-D exam subject."
         },
+        "questionSource": {
+          "type": "string",
+          "enum": ["firestore", "repo"],
+          "description": "Optional storage location for public questions ('firestore' subcollection or 'repo' static JSON)."
+        },
+        "questionsPath": {
+          "type": "string",
+          "minLength": 17,
+          "maxLength": 200,
+          "pattern": "^data/exams/[a-zA-Z0-9_\\-]+\\.json$",
+          "description": "Relative GitHub repo path to public questions JSON when questionSource is 'repo' (or null)."
+        },
         "durationMinutes": {
           "type": "integer",
           "description": "Exam duration in minutes (1 to 600, default 50)."
@@ -200,9 +212,30 @@
       },
       "required": ["id", "question", "options", "subject", "image", "order"]
     },
+    "ExamKeyBundle": {
+      "title": "ExamKeyBundle",
+      "description": "Single-document bundled answer keys for an exam (1 read on submit when <= 700 KB). Readable only by admin or verified students whose attempt for the exam is submitted; listing is denied.",
+      "type": "object",
+      "properties": {
+        "answers": {
+          "type": "object",
+          "description": "Map of qid -> { answer: 'A'|'B'|'C'|'D', explanation: string } (1 to 500 entries)."
+        },
+        "count": {
+          "type": "integer",
+          "description": "Exact number of entries in answers (must equal answers.size(), 1 to 500)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the key bundle was last written."
+        }
+      },
+      "required": ["answers", "count", "updatedAt"]
+    },
     "ExamKey": {
       "title": "ExamKey",
-      "description": "Restricted answer key and explanation. Readable only by admin or verified students whose attempt for the exam is submitted.",
+      "description": "Restricted per-question answer key and explanation (legacy/overflow when bundle exceeds 700 KB). Readable only by admin or verified students whose attempt for the exam is submitted.",
       "type": "object",
       "properties": {
         "answer": {
@@ -315,9 +348,13 @@
       "schema": { "$ref": "#/entities/Question" },
       "description": "Public exam question stems and options."
     },
+    "/examKeys/{examId}": {
+      "schema": { "$ref": "#/entities/ExamKeyBundle" },
+      "description": "Bundled restricted answer keys and explanations (single-doc read after submit)."
+    },
     "/examKeys/{examId}/answers/{qid}": {
       "schema": { "$ref": "#/entities/ExamKey" },
-      "description": "Restricted answer keys and explanations."
+      "description": "Legacy/overflow per-question restricted answer keys and explanations."
     },
     "/attempts/{attemptId}": {
       "schema": { "$ref": "#/entities/Attempt" },

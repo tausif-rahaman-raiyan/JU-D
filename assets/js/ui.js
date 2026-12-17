@@ -49,30 +49,39 @@ const ICON_PATHS = {
   gradCap: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
 };
 
+/** @type {Map<string, SVGElement>} */
+const iconTemplateCache = new Map();
+
 /**
  * Renders a static Lucide-style inline SVG icon (only accepts known icon keys).
+ * Uses cloned cached SVG templates for fast rendering across full-page exams.
  * @param {keyof typeof ICON_PATHS} name
  * @param {number} [size=18]
  */
 export function icon(name, size = 18) {
-  const svg = document.createElementNS(SVG_NS, "svg");
+  let tpl = iconTemplateCache.get(name);
+  if (!tpl) {
+    tpl = document.createElementNS(SVG_NS, "svg");
+    tpl.setAttribute("viewBox", "0 0 24 24");
+    tpl.setAttribute("fill", "none");
+    tpl.setAttribute("stroke", "currentColor");
+    tpl.setAttribute("stroke-width", "2");
+    tpl.setAttribute("stroke-linecap", "round");
+    tpl.setAttribute("stroke-linejoin", "round");
+    tpl.setAttribute("aria-hidden", "true");
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(
+      `<svg xmlns="${SVG_NS}">${ICON_PATHS[name] || ""}</svg>`,
+      "image/svg+xml"
+    );
+    for (const child of Array.from(doc.documentElement.childNodes)) {
+      tpl.appendChild(document.importNode(child, true));
+    }
+    iconTemplateCache.set(name, tpl);
+  }
+  const svg = /** @type {SVGElement} */ (tpl.cloneNode(true));
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(
-    `<svg xmlns="${SVG_NS}">${ICON_PATHS[name] || ""}</svg>`,
-    "image/svg+xml"
-  );
-  for (const child of Array.from(doc.documentElement.childNodes)) {
-    svg.appendChild(document.importNode(child, true));
-  }
   return svg;
 }
 

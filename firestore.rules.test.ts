@@ -114,9 +114,31 @@ export async function runRulesTests() {
     await assertFails(getDoc(doc(bob, "users", "alice")));
     await assertFails(getDocs(query(collection(bob, "users"), limit(10))));
 
-    // Admin creates published + draft exam, questions, keys
+    // Admin creates published + draft + repo-hosted exam, questions, keys
     await assertSucceeds(setDoc(doc(admin, "exams", "e1"), validExam("published")));
     await assertSucceeds(setDoc(doc(admin, "exams", "eDraft"), validExam("draft")));
+    await assertSucceeds(setDoc(doc(admin, "exams", "eRepo"), {
+      ...validExam("published"),
+      questionSource: "repo",
+      questionsPath: "data/exams/eRepo.json",
+    }));
+    // 13. Path traversal, external URL, or missing questionsPath in repo mode denied
+    await assertFails(setDoc(doc(admin, "exams", "eBad1"), {
+      ...validExam("draft"),
+      questionSource: "repo",
+      questionsPath: "../../etc/passwd",
+    }));
+    await assertFails(setDoc(doc(admin, "exams", "eBad2"), {
+      ...validExam("draft"),
+      questionSource: "repo",
+      questionsPath: "https://evil.com/eBad2.json",
+    }));
+    await assertFails(setDoc(doc(admin, "exams", "eBad3"), {
+      ...validExam("draft"),
+      questionSource: "repo",
+      questionsPath: null,
+    }));
+
     await assertSucceeds(setDoc(doc(admin, "exams", "e1", "questions", "q1"), {
       id: "q1", question: "Q1?", options: { A: "1", B: "2", C: "3", D: "4" },
       subject: "Botany", image: null, order: 0,
@@ -124,9 +146,27 @@ export async function runRulesTests() {
     await assertSucceeds(setDoc(doc(admin, "examKeys", "e1", "answers", "q1"), {
       answer: "A", explanation: "Because",
     }));
+    // 14. ExamKeyBundle validation
+    await assertFails(setDoc(doc(admin, "examKeys", "e1"), {
+      answers: { q1: { answer: "A", explanation: "Because" } },
+      count: 2,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(admin, "examKeys", "e1"), {
+      answers: {},
+      count: 0,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(admin, "examKeys", "e1"), {
+      answers: { q1: { answer: "A", explanation: "Because" } },
+      count: 1,
+      updatedAt: serverTimestamp(),
+    }));
 
-    // 7 & 8. Draft exam & premature answer key denied
+    // 7 & 8. Draft exam, premature answer key (bundle + subcollection), and listing /examKeys denied
     await assertFails(getDoc(doc(alice, "exams", "eDraft")));
+    await assertFails(getDoc(doc(alice, "examKeys", "e1")));
+    await assertFails(getDocs(query(collection(alice, "examKeys"), limit(10))));
     await assertFails(getDoc(doc(alice, "examKeys", "e1", "answers", "q1")));
 
     // 9. Atomic attempt start + lock GPA
@@ -156,11 +196,13 @@ export async function runRulesTests() {
       tabSwitchCount: 1, updatedAt: serverTimestamp(),
     }));
 
-    // Submit & read key
+    // Submit & read key (bundle + subcollection; list still denied)
     await assertSucceeds(updateDoc(doc(alice, "attempts", "e1_alice"), {
       status: "submitted", timeTakenSeconds: 120, autoSubmitted: false, lateSubmit: false,
       submittedAt: serverTimestamp(), updatedAt: serverTimestamp(),
     }));
+    await assertSucceeds(getDoc(doc(alice, "examKeys", "e1")));
+    await assertFails(getDocs(query(collection(alice, "examKeys"), limit(10))));
     await assertSucceeds(getDoc(doc(alice, "examKeys", "e1", "answers", "q1")));
 
     // 11. Post-submit answer tamper denied; one-time grade allowed once

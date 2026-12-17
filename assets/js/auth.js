@@ -22,6 +22,7 @@ import {
   subscribePublishedExams,
 } from "./db.js";
 import { performSignOut, watchAuth } from "./guard.js";
+import { sessionCacheGet } from "./state.js";
 import {
   createEmptyState,
   icon,
@@ -613,7 +614,19 @@ async function mountStudentHome({ user, profile, isAdmin }) {
 
   renderGpaSummary();
   renderSubjectChips();
-  renderExamSkeletons($("examGrid"), 6);
+  const cachedAttempts = sessionCacheGet(`user_attempts_${user.uid}`, 120000);
+  if (Array.isArray(cachedAttempts)) {
+    attemptsByExam = new Map(cachedAttempts.map((a) => [a.examId, a]));
+  }
+  const cachedExams = sessionCacheGet("published_exams", 180000);
+  let hasExamsLoaded = false;
+  if (Array.isArray(cachedExams) && cachedExams.length) {
+    allPublishedExams = cachedExams;
+    hasExamsLoaded = true;
+    renderExamCards();
+  } else {
+    renderExamSkeletons($("examGrid"), 6);
+  }
 
   $("examSearch").oninput = () => {
     searchTerm = $("examSearch").value;
@@ -625,25 +638,29 @@ async function mountStudentHome({ user, profile, isAdmin }) {
     promptGpa(true);
   }
 
-  try {
-    const attempts = await listUserAttempts(user.uid);
-    attemptsByExam = new Map(attempts.map((a) => [a.examId, a]));
-  } catch (err) {
-    $("homeErrorBanner").textContent = formatError(err);
-    $("homeErrorBanner").hidden = false;
-  }
+  // Load user attempts and subscribe to published exams in parallel (no waterfall).
+  listUserAttempts(user.uid)
+    .then((attempts) => {
+      attemptsByExam = new Map(attempts.map((a) => [a.examId, a]));
+      if (hasExamsLoaded) renderExamCards();
+    })
+    .catch((err) => {
+      $("homeErrorBanner").textContent = formatError(err);
+      $("homeErrorBanner").hidden = false;
+    });
 
   if (examsUnsub) examsUnsub();
   examsUnsub = subscribePublishedExams(
     (exams) => {
       allPublishedExams = exams;
+      hasExamsLoaded = true;
       $("homeErrorBanner").hidden = true;
       renderExamCards();
     },
     (err) => {
       $("homeErrorBanner").textContent = formatError(err);
       $("homeErrorBanner").hidden = false;
-      $("examGrid").replaceChildren();
+      if (!hasExamsLoaded) $("examGrid").replaceChildren();
     }
   );
 }

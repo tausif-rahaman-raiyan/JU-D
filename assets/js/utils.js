@@ -16,6 +16,7 @@ export const SUBJECTS = Object.freeze([
 export const OPTION_KEYS = Object.freeze(["A", "B", "C", "D"]);
 export const ID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const REPO_PATH_PATTERN = /^data\/exams\/[a-zA-Z0-9_\-]+\.json$/;
 
 export const LIMITS = Object.freeze({
   MAX_ID: 128,
@@ -215,6 +216,31 @@ export function sanitizeHttpUrl(raw) {
     return null;
   }
   return null;
+}
+
+/**
+ * Validates a relative GitHub-repo question file path (strictly under data/exams/*.json).
+ * @param {string|null|undefined} raw
+ */
+export function sanitizeRepoQuestionsPath(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim().replace(/^\.\//, "");
+  if (!trimmed || trimmed.length > 200) return null;
+  return REPO_PATH_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Converts an exam title into a clean, safe document ID / filename slug.
+ * Falls back to a timestamped ID when the title has no ASCII characters (e.g. pure Bangla).
+ * @param {string} title
+ */
+export function slugifyExamId(title) {
+  const base = String(title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+  return base || `exam-${Date.now().toString(36)}`;
 }
 
 /** @param {any} value */
