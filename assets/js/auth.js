@@ -575,11 +575,30 @@ function renderExamCards() {
   );
 }
 
+function groupAttemptsByExam(attempts) {
+  const grouped = new Map();
+  const list = Array.isArray(attempts) ? attempts : [];
+  for (const item of list) {
+    if (!item || typeof item.examId !== "string") continue;
+    const group = grouped.get(item.examId) || [];
+    group.push(item);
+    grouped.set(item.examId, group);
+  }
+  for (const group of grouped.values()) {
+    group.sort((a, b) => {
+      const aTime = Number(a.submittedAt?.toMillis?.() ?? a.startedAt?.toMillis?.() ?? a.submittedAt ?? a.startedAt ?? 0);
+      const bTime = Number(b.submittedAt?.toMillis?.() ?? b.startedAt?.toMillis?.() ?? b.submittedAt ?? b.startedAt ?? 0);
+      return bTime - aTime;
+    });
+  }
+  return grouped;
+}
+
 function hydrateCachedHome(uid) {
   renderSubjectChips();
   const cachedAttempts = sessionCacheGet(`user_attempts_${uid}`, 180000);
   if (Array.isArray(cachedAttempts)) {
-    attemptsByExam = new Map(cachedAttempts.map((a) => [a.examId, a]));
+    attemptsByExam = groupAttemptsByExam(cachedAttempts);
   }
   const cachedExams = sessionCacheGet("published_exams", 180000);
   if (Array.isArray(cachedExams) && cachedExams.length) {
@@ -697,12 +716,7 @@ async function mountStudentHome({ user, profile, profilePromise, isAdmin }) {
   // Load user attempts and subscribe to published exams in parallel (no waterfall).
   listUserAttempts(user.uid)
     .then((attempts) => {
-      attemptsByExam = new Map();
-      for (const item of attempts) {
-        const group = attemptsByExam.get(item.examId) || [];
-        group.push(item);
-        attemptsByExam.set(item.examId, group);
-      }
+      attemptsByExam = groupAttemptsByExam(attempts);
       if (hasExamsLoaded) renderExamCards();
     })
     .catch((err) => {
