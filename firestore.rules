@@ -316,7 +316,688 @@ service cloud.firestore {
         ]) &&
         isValidId(d.examId) &&
         isValidId(d.uid) &&
-        attemptId == d.examId + '_' + d.uid &&
+        attemptId.matches('^' + d.examId + '_' + d.uid + '_[a-zA-Z0-9]+ &&
+        d.uid == request.auth.uid &&
+        d.examTitle is string && d.examTitle.size() <= 200 &&
+        d.examSubject is string && d.examSubject.size() <= 80 &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        d.email is string && d.email.size() <= 254 && d.email.lower() == request.auth.token.email.lower() &&
+        d.status == 'in_progress' &&
+        d.shuffleSeed is int && d.shuffleSeed >= 0 &&
+        d.order is list && d.order.size() >= 1 && d.order.size() <= 500 && d.order[0] is string &&
+        d.optionMap is map && d.optionMap.size() >= 1 && d.optionMap.size() <= 500 &&
+        d.answers is map && d.answers.size() == 0 &&
+        d.marked is list && d.marked.size() == 0 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() == 0 &&
+        d.tabSwitchCount == 0 &&
+        isValidDeviceInfo(d.deviceInfo) &&
+        d.startedAt == request.time &&
+        d.updatedAt == request.time &&
+        isValidAttemptExamBinding(d) &&
+        isValidAttemptGpaBinding(d);
+    }
+
+    function withinGraceWindow() {
+      return request.time <= existing().startedAt + duration.value(existing().durationMinutes * 60 + 60, 's');
+    }
+
+    function isValidAttemptAutosave() {
+      let d = incoming();
+      let prevTabs = ('tabSwitchCount' in existing() && existing().tabSwitchCount is int)
+        ? existing().tabSwitchCount
+        : 0;
+      return d.diff(existing()).affectedKeys().hasOnly([
+          'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount', 'updatedAt'
+        ]) &&
+        withinGraceWindow() &&
+        d.answers is map && d.answers.size() <= 500 &&
+        d.marked is list && d.marked.size() <= 500 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
+        d.tabSwitchCount is int &&
+        d.tabSwitchCount >= prevTabs &&
+        d.tabSwitchCount <= 10000 &&
+        d.updatedAt == request.time;
+    }
+
+    function isValidAttemptSubmit() {
+      let d = incoming();
+      let prevTabs = ('tabSwitchCount' in existing() && existing().tabSwitchCount is int)
+        ? existing().tabSwitchCount
+        : 0;
+      return d.status == 'submitted' &&
+        d.diff(existing()).affectedKeys().hasOnly([
+          'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount',
+          'timeTakenSeconds', 'autoSubmitted', 'lateSubmit', 'status',
+          'submittedAt', 'updatedAt'
+        ]) &&
+        d.answers is map && d.answers.size() <= 500 &&
+        d.marked is list && d.marked.size() <= 500 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
+        d.tabSwitchCount is int &&
+        d.tabSwitchCount >= prevTabs &&
+        d.tabSwitchCount <= 10000 &&
+        d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
+        d.autoSubmitted is bool &&
+        d.lateSubmit is bool &&
+        d.submittedAt == request.time &&
+        d.updatedAt == request.time &&
+        ((withinGraceWindow() && d.lateSubmit == false) ||
+          (d.lateSubmit == true && d.autoSubmitted == true && 'answers' in existing() && d.answers == existing().answers));
+    }
+
+    function isValidGradeWrite(isStudent) {
+      let d = incoming();
+      let expectedGpa = ('gpaSnapshot' in existing() && existing().gpaSnapshot != null && 'gpaMarksMilli' in existing().gpaSnapshot)
+        ? existing().gpaSnapshot.gpaMarksMilli
+        : 0;
+      let examMax = existing().totalMarksMilli;
+      return 'totalMarksMilli' in existing() && d.diff(existing()).affectedKeys().hasOnly([
+          'correct', 'wrong', 'skipped', 'rawExamMilli', 'examMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'accuracy',
+          'subjectBreakdown', 'verified',
+          'scoreMismatch', 'gradedAt', 'updatedAt'
+        ]) &&
+        d.correct is int && d.correct >= 0 && d.correct <= 500 &&
+        d.wrong is int && d.wrong >= 0 && d.wrong <= 500 &&
+        d.skipped is int && d.skipped >= 0 && d.skipped <= 500 &&
+        d.correct + d.wrong + d.skipped <= 500 &&
+        d.rawExamMilli is int && d.rawExamMilli >= -50000000 && d.rawExamMilli <= examMax &&
+        d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= examMax &&
+        d.gpaMarksMilli == expectedGpa &&
+        d.totalScoreMilli is int && d.totalScoreMilli == d.examMarksMilli + d.gpaMarksMilli &&
+        d.maxTotalMilli == examMax + 10000 &&
+        d.accuracy is number && d.accuracy >= 0 && d.accuracy <= 100 &&
+        d.subjectBreakdown is map && d.subjectBreakdown.size() <= 50 &&
+        d.verified is bool && (!isStudent || d.verified == false) &&
+        d.scoreMismatch is bool && (!isStudent || d.scoreMismatch == false) &&
+        d.gradedAt == request.time &&
+        d.updatedAt == request.time;
+    }
+
+    function isValidLeaderboardEntry(d, examId, uid) {
+      return isValidId(examId) &&
+        isValidId(uid) &&
+        d.keys().hasAll([
+          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+        ]) &&
+        d.uid == uid &&
+        d.examId == examId &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        (d.photoURL == null || isValidUrl(d.photoURL)) &&
+        d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= 50000000 &&
+        d.totalMarksMilli is int && d.totalMarksMilli >= 0 && d.totalMarksMilli <= 50000000 &&
+        d.examMarksMilli <= d.totalMarksMilli &&
+        d.gpaMarksMilli is int && d.gpaMarksMilli >= 0 && d.gpaMarksMilli <= 10000 &&
+        d.totalScoreMilli is int && d.totalScoreMilli == d.examMarksMilli + d.gpaMarksMilli &&
+        d.maxTotalMilli is int && d.maxTotalMilli == d.totalMarksMilli + 10000 &&
+        d.correct is int && d.correct >= 0 && d.correct <= 500 &&
+        d.wrong is int && d.wrong >= 0 && d.wrong <= 500 &&
+        d.skipped is int && d.skipped >= 0 && d.skipped <= 500 &&
+        d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
+        d.verified is bool &&
+        d.submittedAt is timestamp &&
+        d.gradedAt == request.time;
+    }
+
+    function matchesGradedAttempt(d, examId, uid) {
+      let att = get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data;
+      return hasSubmittedAttempt(examId, uid) &&
+        'gradedAt' in att &&
+        d.name == att.name &&
+        d.timeTakenSeconds == att.timeTakenSeconds &&
+        d.examMarksMilli == att.examMarksMilli &&
+        d.gpaMarksMilli == att.gpaMarksMilli &&
+        d.totalScoreMilli == att.totalScoreMilli &&
+        d.maxTotalMilli == att.maxTotalMilli &&
+        d.correct == att.correct &&
+        d.wrong == att.wrong &&
+        d.skipped == att.skipped;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isOwner(uid) && isValidId(uid) && isValidUserCreate(incoming());
+      allow update: if (
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
+          isValidGpa(incoming().gpa) &&
+          incoming().gpa.savedAt == request.time
+        ) || (
+          isOwner(uid) && isValidUserLoginSync()
+        ) || (
+          isOwner(uid) && isValidUserProfileUpdate()
+        ) || (
+          isOwner(uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
+          isValidGpa(incoming().gpa) &&
+          incoming().gpa.savedAt == request.time
+        ) || (
+          isOwner(uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['attemptsStarted', 'lastExamId']) &&
+          incoming().attemptsStarted == true &&
+          isValidId(incoming().lastExamId)
+        );
+      allow delete: if false;
+    }
+
+    match /exams/{examId} {
+      allow get: if isAdmin() || (
+        isVerified() && (
+          resource == null ||
+          ('status' in existing() && existing().status == 'published') ||
+          hasAttempt(examId, request.auth.uid)
+        )
+      );
+      allow list: if (
+          isAdmin() && request.query.limit != null && request.query.limit <= 200
+        ) || (
+          isVerified() &&
+          existing().status == 'published' &&
+          request.query.limit != null &&
+          request.query.limit <= 100
+        );
+      allow create: if isAdmin() && isValidId(examId) && isValidExam(incoming(), true);
+      allow update: if isAdmin() && (
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isValidExamStatus(incoming().status) &&
+          incoming().updatedAt == request.time
+        ) || isValidExam(incoming(), false)
+      );
+      allow delete: if isAdmin();
+
+      match /questions/{qid} {
+        allow get: if isAdmin() || (
+          isVerified() && (isPublishedExam(examId) || hasAttempt(examId, request.auth.uid))
+        );
+        allow list: if request.query.limit != null &&
+          request.query.limit <= 500 && (
+            isAdmin() ||
+            (isVerified() && (isPublishedExam(examId) || hasAttempt(examId, request.auth.uid)))
+          );
+        allow create, update: if isAdmin() && isValidQuestion(incoming(), qid);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /examKeys/{examId} {
+      allow get: if isValidId(examId) && (
+        isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid))
+      );
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(examId) && isValidExamKeyBundle(incoming());
+      allow delete: if isAdmin() && isValidId(examId);
+    }
+
+    match /examKeys/{examId}/answers/{qid} {
+      allow get: if isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid));
+      allow list: if request.query.limit != null &&
+        request.query.limit <= 500 && (
+          isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid))
+        );
+      allow create, update: if isAdmin() && isValidId(qid) && isValidExamKey(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isAdmin() || (
+        isVerified() && (
+          (resource == null &&
+            isValidId(attemptId) &&
+            isValidId(request.auth.uid) &&
+            attemptId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '(_[a-zA-Z0-9]+)?) ||
+          (resource != null && 'uid' in existing() && existing().uid == request.auth.uid)
+        )
+      );
+      allow list: if (
+          isAdmin() && request.query.limit != null && request.query.limit <= 500
+        ) || (
+          isVerified() &&
+          existing().uid == request.auth.uid &&
+          request.query.limit != null &&
+          request.query.limit <= 100
+        );
+      allow create: if isVerified() && isValidAttemptCreate(incoming(), attemptId);
+      allow update: if (
+          'uid' in existing() && 'status' in existing() &&
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptAutosave()
+        ) || (
+          'uid' in existing() && 'status' in existing() &&
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptSubmit()
+        ) || (
+          'uid' in existing() && 'status' in existing() &&
+          isSignedIn() &&
+          request.auth.uid == existing().uid &&
+          existing().status == 'submitted' &&
+          !('gradedAt' in existing()) &&
+          isValidGradeWrite(true)
+        ) || (
+          isAdmin() &&
+          'status' in existing() &&
+          existing().status == 'submitted' &&
+          isValidGradeWrite(false)
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /leaderboard/{examId}/entries/{uid} {
+      allow get: if isAdmin() || (isVerified() && isPublishedExam(examId));
+      allow list: if isVerified() &&
+        existing().totalScoreMilli >= 0 &&
+        request.query.limit != null &&
+        request.query.limit <= 100 &&
+        (isAdmin() || isPublishedExam(examId));
+      allow create: if (
+          isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+        ) || (
+          isOwner(uid) &&
+          isPublishedExam(examId) &&
+          incoming().verified == false &&
+          isValidLeaderboardEntry(incoming(), examId, uid) &&
+          matchesGradedAttempt(incoming(), examId, uid)
+        );
+      allow update: if (
+        isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+      ) || (
+        isOwner(uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL']) &&
+        incoming().name is string &&
+        incoming().name.size() >= 1 &&
+        incoming().name.size() <= 120 &&
+        (incoming().photoURL == null || isValidUrl(incoming().photoURL))
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+) &&
+        d.uid == request.auth.uid &&
+        d.examTitle is string && d.examTitle.size() <= 200 &&
+        d.examSubject is string && d.examSubject.size() <= 80 &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        d.email is string && d.email.size() <= 254 && d.email.lower() == request.auth.token.email.lower() &&
+        d.status == 'in_progress' &&
+        d.shuffleSeed is int && d.shuffleSeed >= 0 &&
+        d.order is list && d.order.size() >= 1 && d.order.size() <= 500 && d.order[0] is string &&
+        d.optionMap is map && d.optionMap.size() >= 1 && d.optionMap.size() <= 500 &&
+        d.answers is map && d.answers.size() == 0 &&
+        d.marked is list && d.marked.size() == 0 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() == 0 &&
+        d.tabSwitchCount == 0 &&
+        isValidDeviceInfo(d.deviceInfo) &&
+        d.startedAt == request.time &&
+        d.updatedAt == request.time &&
+        isValidAttemptExamBinding(d) &&
+        isValidAttemptGpaBinding(d);
+    }
+
+    function withinGraceWindow() {
+      return request.time <= existing().startedAt + duration.value(existing().durationMinutes * 60 + 60, 's');
+    }
+
+    function isValidAttemptAutosave() {
+      let d = incoming();
+      let prevTabs = ('tabSwitchCount' in existing() && existing().tabSwitchCount is int)
+        ? existing().tabSwitchCount
+        : 0;
+      return d.diff(existing()).affectedKeys().hasOnly([
+          'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount', 'updatedAt'
+        ]) &&
+        withinGraceWindow() &&
+        d.answers is map && d.answers.size() <= 500 &&
+        d.marked is list && d.marked.size() <= 500 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
+        d.tabSwitchCount is int &&
+        d.tabSwitchCount >= prevTabs &&
+        d.tabSwitchCount <= 10000 &&
+        d.updatedAt == request.time;
+    }
+
+    function isValidAttemptSubmit() {
+      let d = incoming();
+      let prevTabs = ('tabSwitchCount' in existing() && existing().tabSwitchCount is int)
+        ? existing().tabSwitchCount
+        : 0;
+      return d.status == 'submitted' &&
+        d.diff(existing()).affectedKeys().hasOnly([
+          'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount',
+          'timeTakenSeconds', 'autoSubmitted', 'lateSubmit', 'status',
+          'submittedAt', 'updatedAt'
+        ]) &&
+        d.answers is map && d.answers.size() <= 500 &&
+        d.marked is list && d.marked.size() <= 500 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
+        d.tabSwitchCount is int &&
+        d.tabSwitchCount >= prevTabs &&
+        d.tabSwitchCount <= 10000 &&
+        d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
+        d.autoSubmitted is bool &&
+        d.lateSubmit is bool &&
+        d.submittedAt == request.time &&
+        d.updatedAt == request.time &&
+        ((withinGraceWindow() && d.lateSubmit == false) ||
+          (d.lateSubmit == true && d.autoSubmitted == true && 'answers' in existing() && d.answers == existing().answers));
+    }
+
+    function isValidGradeWrite(isStudent) {
+      let d = incoming();
+      let expectedGpa = ('gpaSnapshot' in existing() && existing().gpaSnapshot != null && 'gpaMarksMilli' in existing().gpaSnapshot)
+        ? existing().gpaSnapshot.gpaMarksMilli
+        : 0;
+      let examMax = existing().totalMarksMilli;
+      return 'totalMarksMilli' in existing() && d.diff(existing()).affectedKeys().hasOnly([
+          'correct', 'wrong', 'skipped', 'rawExamMilli', 'examMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'accuracy',
+          'subjectBreakdown', 'verified',
+          'scoreMismatch', 'gradedAt', 'updatedAt'
+        ]) &&
+        d.correct is int && d.correct >= 0 && d.correct <= 500 &&
+        d.wrong is int && d.wrong >= 0 && d.wrong <= 500 &&
+        d.skipped is int && d.skipped >= 0 && d.skipped <= 500 &&
+        d.correct + d.wrong + d.skipped <= 500 &&
+        d.rawExamMilli is int && d.rawExamMilli >= -50000000 && d.rawExamMilli <= examMax &&
+        d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= examMax &&
+        d.gpaMarksMilli == expectedGpa &&
+        d.totalScoreMilli is int && d.totalScoreMilli == d.examMarksMilli + d.gpaMarksMilli &&
+        d.maxTotalMilli == examMax + 10000 &&
+        d.accuracy is number && d.accuracy >= 0 && d.accuracy <= 100 &&
+        d.subjectBreakdown is map && d.subjectBreakdown.size() <= 50 &&
+        d.verified is bool && (!isStudent || d.verified == false) &&
+        d.scoreMismatch is bool && (!isStudent || d.scoreMismatch == false) &&
+        d.gradedAt == request.time &&
+        d.updatedAt == request.time;
+    }
+
+    function isValidLeaderboardEntry(d, examId, uid) {
+      return isValidId(examId) &&
+        isValidId(uid) &&
+        d.keys().hasAll([
+          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+        ]) &&
+        d.uid == uid &&
+        d.examId == examId &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        (d.photoURL == null || isValidUrl(d.photoURL)) &&
+        d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= 50000000 &&
+        d.totalMarksMilli is int && d.totalMarksMilli >= 0 && d.totalMarksMilli <= 50000000 &&
+        d.examMarksMilli <= d.totalMarksMilli &&
+        d.gpaMarksMilli is int && d.gpaMarksMilli >= 0 && d.gpaMarksMilli <= 10000 &&
+        d.totalScoreMilli is int && d.totalScoreMilli == d.examMarksMilli + d.gpaMarksMilli &&
+        d.maxTotalMilli is int && d.maxTotalMilli == d.totalMarksMilli + 10000 &&
+        d.correct is int && d.correct >= 0 && d.correct <= 500 &&
+        d.wrong is int && d.wrong >= 0 && d.wrong <= 500 &&
+        d.skipped is int && d.skipped >= 0 && d.skipped <= 500 &&
+        d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
+        d.verified is bool &&
+        d.submittedAt is timestamp &&
+        d.gradedAt == request.time;
+    }
+
+    function matchesGradedAttempt(d, examId, uid) {
+      let att = get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data;
+      return hasSubmittedAttempt(examId, uid) &&
+        'gradedAt' in att &&
+        d.name == att.name &&
+        d.timeTakenSeconds == att.timeTakenSeconds &&
+        d.examMarksMilli == att.examMarksMilli &&
+        d.gpaMarksMilli == att.gpaMarksMilli &&
+        d.totalScoreMilli == att.totalScoreMilli &&
+        d.maxTotalMilli == att.maxTotalMilli &&
+        d.correct == att.correct &&
+        d.wrong == att.wrong &&
+        d.skipped == att.skipped;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isOwner(uid) && isValidId(uid) && isValidUserCreate(incoming());
+      allow update: if (
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
+          isValidGpa(incoming().gpa) &&
+          incoming().gpa.savedAt == request.time
+        ) || (
+          isOwner(uid) && isValidUserLoginSync()
+        ) || (
+          isOwner(uid) && isValidUserProfileUpdate()
+        ) || (
+          isOwner(uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
+          isValidGpa(incoming().gpa) &&
+          incoming().gpa.savedAt == request.time
+        ) || (
+          isOwner(uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['attemptsStarted', 'lastExamId']) &&
+          incoming().attemptsStarted == true &&
+          isValidId(incoming().lastExamId)
+        );
+      allow delete: if false;
+    }
+
+    match /exams/{examId} {
+      allow get: if isAdmin() || (
+        isVerified() && (
+          resource == null ||
+          ('status' in existing() && existing().status == 'published') ||
+          hasAttempt(examId, request.auth.uid)
+        )
+      );
+      allow list: if (
+          isAdmin() && request.query.limit != null && request.query.limit <= 200
+        ) || (
+          isVerified() &&
+          existing().status == 'published' &&
+          request.query.limit != null &&
+          request.query.limit <= 100
+        );
+      allow create: if isAdmin() && isValidId(examId) && isValidExam(incoming(), true);
+      allow update: if isAdmin() && (
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isValidExamStatus(incoming().status) &&
+          incoming().updatedAt == request.time
+        ) || isValidExam(incoming(), false)
+      );
+      allow delete: if isAdmin();
+
+      match /questions/{qid} {
+        allow get: if isAdmin() || (
+          isVerified() && (isPublishedExam(examId) || hasAttempt(examId, request.auth.uid))
+        );
+        allow list: if request.query.limit != null &&
+          request.query.limit <= 500 && (
+            isAdmin() ||
+            (isVerified() && (isPublishedExam(examId) || hasAttempt(examId, request.auth.uid)))
+          );
+        allow create, update: if isAdmin() && isValidQuestion(incoming(), qid);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /examKeys/{examId} {
+      allow get: if isValidId(examId) && (
+        isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid))
+      );
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(examId) && isValidExamKeyBundle(incoming());
+      allow delete: if isAdmin() && isValidId(examId);
+    }
+
+    match /examKeys/{examId}/answers/{qid} {
+      allow get: if isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid));
+      allow list: if request.query.limit != null &&
+        request.query.limit <= 500 && (
+          isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid))
+        );
+      allow create, update: if isAdmin() && isValidId(qid) && isValidExamKey(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isAdmin() || (
+        isVerified() && (
+          (resource == null &&
+            isValidId(attemptId) &&
+            isValidId(request.auth.uid) &&
+            attemptId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')) ||
+          (resource != null && 'uid' in existing() && existing().uid == request.auth.uid)
+        )
+      );
+      allow list: if (
+          isAdmin() && request.query.limit != null && request.query.limit <= 500
+        ) || (
+          isVerified() &&
+          existing().uid == request.auth.uid &&
+          request.query.limit != null &&
+          request.query.limit <= 100
+        );
+      allow create: if isVerified() && isValidAttemptCreate(incoming(), attemptId);
+      allow update: if (
+          'uid' in existing() && 'status' in existing() &&
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptAutosave()
+        ) || (
+          'uid' in existing() && 'status' in existing() &&
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptSubmit()
+        ) || (
+          'uid' in existing() && 'status' in existing() &&
+          isSignedIn() &&
+          request.auth.uid == existing().uid &&
+          existing().status == 'submitted' &&
+          !('gradedAt' in existing()) &&
+          isValidGradeWrite(true)
+        ) || (
+          isAdmin() &&
+          'status' in existing() &&
+          existing().status == 'submitted' &&
+          isValidGradeWrite(false)
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /leaderboard/{examId}/entries/{uid} {
+      allow get: if isAdmin() || (isVerified() && isPublishedExam(examId));
+      allow list: if isVerified() &&
+        existing().totalScoreMilli >= 0 &&
+        request.query.limit != null &&
+        request.query.limit <= 100 &&
+        (isAdmin() || isPublishedExam(examId));
+      allow create: if (
+          isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+        ) || (
+          isOwner(uid) &&
+          isPublishedExam(examId) &&
+          incoming().verified == false &&
+          isValidLeaderboardEntry(incoming(), examId, uid) &&
+          matchesGradedAttempt(incoming(), examId, uid)
+        );
+      allow update: if (
+        isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+      ) || (
+        isOwner(uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL']) &&
+        incoming().name is string &&
+        incoming().name.size() >= 1 &&
+        incoming().name.size() <= 120 &&
+        (incoming().photoURL == null || isValidUrl(incoming().photoURL))
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+)) ||
+          (resource != null && 'uid' in existing() && existing().uid == request.auth.uid)
+        )
+      );
+      allow list: if (
+          isAdmin() && request.query.limit != null && request.query.limit <= 500
+        ) || (
+          isVerified() &&
+          existing().uid == request.auth.uid &&
+          request.query.limit != null &&
+          request.query.limit <= 100
+        );
+      allow create: if isVerified() && isValidAttemptCreate(incoming(), attemptId);
+      allow update: if (
+          'uid' in existing() && 'status' in existing() &&
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptAutosave()
+        ) || (
+          'uid' in existing() && 'status' in existing() &&
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptSubmit()
+        ) || (
+          'uid' in existing() && 'status' in existing() &&
+          isSignedIn() &&
+          request.auth.uid == existing().uid &&
+          existing().status == 'submitted' &&
+          !('gradedAt' in existing()) &&
+          isValidGradeWrite(true)
+        ) || (
+          isAdmin() &&
+          'status' in existing() &&
+          existing().status == 'submitted' &&
+          isValidGradeWrite(false)
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /leaderboard/{examId}/entries/{uid} {
+      allow get: if isAdmin() || (isVerified() && isPublishedExam(examId));
+      allow list: if isVerified() &&
+        existing().totalScoreMilli >= 0 &&
+        request.query.limit != null &&
+        request.query.limit <= 100 &&
+        (isAdmin() || isPublishedExam(examId));
+      allow create: if (
+          isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+        ) || (
+          isOwner(uid) &&
+          isPublishedExam(examId) &&
+          incoming().verified == false &&
+          isValidLeaderboardEntry(incoming(), examId, uid) &&
+          matchesGradedAttempt(incoming(), examId, uid)
+        );
+      allow update: if (
+        isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+      ) || (
+        isOwner(uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL']) &&
+        incoming().name is string &&
+        incoming().name.size() >= 1 &&
+        incoming().name.size() <= 120 &&
+        (incoming().photoURL == null || isValidUrl(incoming().photoURL))
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+) &&
         d.uid == request.auth.uid &&
         d.examTitle is string && d.examTitle.size() <= 200 &&
         d.examSubject is string && d.examSubject.size() <= 80 &&
