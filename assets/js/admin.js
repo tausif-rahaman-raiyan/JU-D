@@ -33,6 +33,7 @@ import {
   probeGitHubStatus,
   readRepoExamFile,
   uploadRepoExamFile,
+  localizeQuestionImages,
 } from "./github.js";
 import { buildLeaderboardPayload, gradeAttempt, hasScoreMismatch } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
@@ -1626,7 +1627,9 @@ function renderEditor() {
             return;
           }
         }
-        const publicPayload = buildPublicRepoPayload(resolvedId, meta, res.questions);
+        const questionsWithLocalImages = await localizeQuestionImages(resolvedId, res.questions);
+        res.questions = questionsWithLocalImages;
+        const publicPayload = buildPublicRepoPayload(resolvedId, meta, questionsWithLocalImages);
         const uploaded = await uploadRepoExamFile(resolvedId, publicPayload, { isUpdate: wasEditing }, state.user);
         uploadedPath = uploaded.path;
         meta.questionsCommit = sanitizeCommitSha(uploaded.commitSha);
