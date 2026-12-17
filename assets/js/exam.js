@@ -1177,7 +1177,7 @@ function showStartGate() {
           ? `Each wrong answer deducts ${formatMilli(marks.negativeMarkingMilli)} marks.`
           : "There is no negative marking for wrong answers.",
         "All questions appear on one scrollable page; use the palette to jump directly to any number.",
-        "Your selections are automatically saved in the background for safe resume.",
+        "Your selections are saved on this device while you work and uploaded only when you submit.",
         "Final score combines your exam marks with your saved GPA marks (out of 10).",
       ];
   $("startInstructions").replaceChildren(...instructions.map((line) => el("li", { text: line })));
