@@ -1214,6 +1214,7 @@ export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderbo
     verified: true,
     gradedAt: serverTimestamp(),
     attemptCount: 1,
+    bestAttemptNumber: 1,
     bestAttemptId: attemptId,
     lastAttemptId: attemptId,
   });
@@ -1245,6 +1246,7 @@ export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId =
       skipped: best.skipped, timeTakenSeconds: best.timeTakenSeconds,
       verified: Boolean(best.verified), submittedAt: toFirestoreTimestamp(best.submittedAt),
       gradedAt: serverTimestamp(), attemptCount: Math.max(previous ? Number(previous.attemptCount || 1) + 1 : 1, Number(entry.attemptCount || 1)),
+      bestAttemptNumber: better ? Number(entry.bestAttemptNumber || 1) : Number(previous.bestAttemptNumber || 1),
       bestAttemptId: better ? bestAttemptId : (previous.bestAttemptId || `${examId}_${uid}`),
       lastAttemptId: attemptId,
     });
