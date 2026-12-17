@@ -45,6 +45,19 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function formatAttemptDateTime(value) {
+  let date = value;
+  if (value && typeof value.toDate === "function") date = value.toDate();
+  else if (value && typeof value.toMillis === "function") date = new Date(value.toMillis());
+  else if (typeof value === "number") date = new Date(value < 1e12 ? value * 1000 : value);
+  else if (typeof value === "string") date = new Date(value);
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true,
+  }).format(date).replace(",", " ·");
+}
+
 function loadCachedQuestions(examId) {
   try {
     const raw = sessionStorage.getItem(`jud_exam_q_${examId}`);
@@ -587,17 +600,23 @@ async function boot({ user, isAdmin }) {
     if (!requestedAttemptId) {
       const records = (await listUserAttempts(targetUid)).filter((item) => item.examId === examId && item.status === "submitted");
       if (records.length > 1) {
-        const list = el("div", { class: "stack-3" }, ...records.map((record, index) => {
-          const date = formatDateTime(record.submittedAt || record.startedAt);
+        const list = el("div", { class: "stack-2 attempt-choice-list" }, ...records.map((record, index) => {
+          const date = formatAttemptDateTime(record.submittedAt || record.startedAt);
           const score = typeof record.totalScoreMilli === "number"
             ? `${formatMilli(record.totalScoreMilli, 2)} / ${formatMilli(record.maxTotalMilli || record.totalMarksMilli || 0, 2)}`
             : "Grading pending";
           return el("button", {
             type: "button",
-            class: "btn btn-secondary row-between",
-            style: { width: "100%", justifyContent: "space-between", textAlign: "left", padding: "14px" },
+            class: "btn btn-secondary attempt-choice",
+            style: { width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", textAlign: "left", padding: "14px 16px" },
             onClick: () => location.replace("./result.html?exam=" + encodeURIComponent(examId) + (requestedUid ? "&uid=" + encodeURIComponent(targetUid) : "") + "&attempt=" + encodeURIComponent(record.id)),
-          }, el("span", {}, el("strong", { text: `Attempt ${records.length - index}` }), el("span", { class: "text-xs muted", text: date })), el("span", { class: "mono text-xs", text: score }));
+          },
+            el("span", { style: { display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "10px", minWidth: "0" } },
+              el("strong", { text: `Attempt ${records.length - index}` }),
+              el("span", { class: "text-xs muted", style: { marginLeft: "8px" }, text: date })
+            ),
+            el("span", { class: "mono text-xs", style: { whiteSpace: "nowrap" }, text: score })
+          );
         }));
         openModal({ title: "Choose an attempt", subtitle: `Found ${records.length} submitted records for this exam. Select which result to view.`, content: list, size: "lg" });
         loadingCardRendered = false;
