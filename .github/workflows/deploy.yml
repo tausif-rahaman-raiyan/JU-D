@@ -3,6 +3,14 @@ name: Build and deploy Online Exam to GitHub Pages
 on:
   push:
     branches: [main]
+    paths:
+      - 'index.html'
+      - 'admin.html'
+      - 'style.css'
+      - 'script.js'
+      - 'config.js'
+      - 'questions.json'
+      - 'worker/**'
   workflow_dispatch:
 
 permissions:
