@@ -21,7 +21,7 @@ import {
   listUserAttempts,
   saveStudentGpa,
   subscribePublishedExams,
-} from "./db.js";
+} from "./db.js?v=20261217-retakes";
 import { performSignOut, watchAuth } from "./guard.js";
 import { cacheClear, clearAuthHint, sessionCacheGet } from "./state.js";
 import {
@@ -48,7 +48,7 @@ import {
   getPasswordStrength,
   hasValidGpa,
   sanitizeName,
-} from "./utils.js";
+} from "./utils.js?v=20261217-retakes";
 
 const RESEND_COOLDOWN_SEC = 60;
 const RESEND_VERIFY_KEY = "jud_verify_resend_until";
