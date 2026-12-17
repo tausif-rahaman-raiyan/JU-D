@@ -95,6 +95,43 @@ function downloadBackup(attempt) {
   );
 }
 
+function buildQuestionReviewSnapshot(attempt, questions, keys, exam) {
+  const questionMap = new Map((questions || []).map((q) => [String(q.id), q]));
+  const readKey = (qid) => (keys instanceof Map ? keys.get(qid) : keys?.[qid]) || null;
+  const order = Array.isArray(attempt.order) && attempt.order.length
+    ? attempt.order.map(String)
+    : (questions || []).map((q) => String(q.id));
+  return order.map((qid) => {
+    const q = questionMap.get(qid) || {};
+    const key = readKey(qid) || {};
+    const displayOrder = Array.isArray(attempt.optionMap?.[qid]) ? attempt.optionMap[qid] : ["A", "B", "C", "D"];
+    const rawAnswer = attempt.answers?.[qid];
+    let userAnswer = typeof rawAnswer === "string" ? rawAnswer.trim().toUpperCase() : null;
+    if (userAnswer && !["A", "B", "C", "D"].includes(userAnswer) && /^[1-4]$/.test(userAnswer)) {
+      userAnswer = displayOrder[Number(userAnswer) - 1] || null;
+    }
+    if (!["A", "B", "C", "D"].includes(userAnswer)) userAnswer = null;
+    const correctAnswer = ["A", "B", "C", "D"].includes(String(key.answer || "").toUpperCase())
+      ? String(key.answer).toUpperCase()
+      : null;
+    return {
+      id: qid,
+      question: q.question || "This question is no longer available in the question bank.",
+      subject: q.subject || exam?.subject || attempt.examSubject || "",
+      image: q.image || null,
+      optionsInOrder: displayOrder.map((canonicalKey) => ({
+        key: canonicalKey,
+        text: q.options?.[canonicalKey] || "",
+      })),
+      userAnswer,
+      correctAnswer,
+      isCorrect: Boolean(userAnswer && correctAnswer && userAnswer === correctAnswer),
+      explanation: key.explanation || "",
+      deletedAfterStart: !questionMap.has(qid),
+    };
+  });
+}
+
 function buildScoreRing(percent, displayTargetText, maxLabel) {
   const radius = 64;
   const circumference = 2 * Math.PI * radius;
@@ -208,7 +245,8 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
   const remoteQuestions = await getExamQuestions(examId, exam).catch(() => []);
   const questions = remoteQuestions.length ? remoteQuestions : loadCachedQuestions(examId) || [];
   const grade = gradeAttempt({ attempt, questions, keys, exam });
-  const gradedAttempt = { ...attempt, ...grade, gradedAt: new Date() };
+  const questionsSnapshot = buildQuestionReviewSnapshot(attempt, questions, keys, exam);
+  const gradedAttempt = { ...attempt, ...grade, questionsSnapshot, gradedAt: new Date() };
   const lbPayload = buildLeaderboardPayload(
     attempt,
     grade,
@@ -282,7 +320,7 @@ function renderSyncError(message, attempt, onRetry) {
   banner.hidden = false;
 }
 
-function renderGradedResult({ attempt, isAdmin, viewingOther, user }) {
+function renderGradedResult({ attempt, isAdmin, viewingOther, user, questionsSnapshot = null }) {
   const root = $("resultRoot");
   const totalScoreMilli = Number(attempt.totalScoreMilli || 0);
   const maxTotalMilli = Number(attempt.maxTotalMilli || Number(attempt.totalMarksMilli || 90000) + LIMITS.MAX_GPA_MILLI);
@@ -459,13 +497,16 @@ function renderGradedResult({ attempt, isAdmin, viewingOther, user }) {
   );
 
   const reviewHost = el("section");
-  if (Array.isArray(attempt.questionsSnapshot) && attempt.questionsSnapshot.length) {
-    renderReviewSection(reviewHost, attempt.questionsSnapshot, attempt.marked || []);
+  const reviewSnapshot = Array.isArray(questionsSnapshot) && questionsSnapshot.length
+    ? questionsSnapshot
+    : Array.isArray(attempt.questionsSnapshot) ? attempt.questionsSnapshot : [];
+  if (reviewSnapshot.length) {
+    renderReviewSection(reviewHost, reviewSnapshot, attempt.marked || []);
   } else {
     reviewHost.append(
       el("div", {
         class: "banner banner-info",
-        text: "Question text is not copied into result storage. Your submitted answers and score summary are saved.",
+        text: "The question bank or answer key could not be loaded, so the full question review is temporarily unavailable. Your submitted answers and score summary remain saved.",
       })
     );
   }
@@ -573,7 +614,13 @@ async function boot({ user, isAdmin }) {
 
     if (attempt.gradedAt) {
       $("syncErrorBanner").hidden = true;
-      renderGradedResult({ attempt, isAdmin, viewingOther, user });
+      const [exam, keys] = await Promise.all([
+        getExam(examId).catch(() => null),
+        getExamKeys(examId).catch(() => new Map()),
+      ]);
+      const questions = await getExamQuestions(examId, exam).catch(() => loadCachedQuestions(examId) || []);
+      const questionsSnapshot = buildQuestionReviewSnapshot(attempt, questions, keys, exam);
+      renderGradedResult({ attempt, isAdmin, viewingOther, user, questionsSnapshot });
       return;
     }
 
