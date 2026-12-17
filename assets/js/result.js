@@ -14,7 +14,7 @@ import {
   getExamLeaderboard,
   getExamQuestions,
   saveAttemptGradeOnce,
-} from "./db.js?v=20261217-best-attempts-v2";
+} from "./db.js?v=20261217-best-attempts-v3";
 import { buildLeaderboardPayload, gradeAttempt, hasScoreMismatch } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import {
