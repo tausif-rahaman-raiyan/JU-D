@@ -596,6 +596,7 @@ function renderAllQuestions() {
           class: isStruck ? "option-btn is-struck" : "option-btn",
           role: "radio",
           "aria-checked": String(isSelected),
+          disabled: Boolean(selectedKey),
           onClick: () => selectOptionFor(idx, canonicalKey),
         },
         el("span", { class: "option-badge", "aria-hidden": "true", text: displayLetter }),
