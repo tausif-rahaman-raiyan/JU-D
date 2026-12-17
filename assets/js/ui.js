@@ -467,8 +467,9 @@ export function confirmModal({
           class: "btn btn-secondary",
           text: cancelLabel,
           onClick: () => {
-            modal.close();
+            // Settle before close(): openModal invokes onClose synchronously.
             finish(false);
+            modal.close();
           },
         }),
         el("button", {
@@ -476,8 +477,9 @@ export function confirmModal({
           class: danger ? "btn btn-danger" : "btn btn-primary",
           text: confirmLabel,
           onClick: () => {
-            modal.close();
+            // Settle before close(): otherwise onClose() wins and reports false.
             finish(true);
+            modal.close();
           },
         }),
       ],
