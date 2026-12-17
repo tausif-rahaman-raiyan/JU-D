@@ -1,1 +1,72 @@
-rules_version = '2'; service cloud.firestore { match /databases/{database}/documents { function signed(){return request.auth!=null;} function verified(){return signed()&&request.auth.token.email_verified==true;} function admin(){return verified()&&request.auth.token.email=='tausifrahamanraiyan6565@gmail.com';} function pub(e){return exists(/databases/$(database)/documents/exams/$(e))&&get(/databases/$(database)/documents/exams/$(e)).data.status=='published';} function ap(e){return /databases/$(database)/documents/attempts/$(e+'_'+request.auth.uid);} match /users/{u}{allow read:if verified()&&(request.auth.uid==u||admin());allow create:if verified()&&request.auth.uid==u&&request.resource.data.email==request.auth.token.email;allow update:if verified()&&request.auth.uid==u&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','photoURL','lastLoginAt']);allow delete:if false;} match /exams/{e}{allow read:if verified()&&(resource.data.status=='published'||admin());allow write:if admin();match /questions/{q}{allow read:if verified()&&(pub(e)||admin());allow write:if admin();}} match /examKeys/{e}{allow read,write:if false;match /answers/{q}{allow read:if admin()||(verified()&&exists(ap(e))&&get(ap(e)).data.status=='submitted'&&get(ap(e)).data.uid==request.auth.uid);allow write:if admin();}} match /attempts/{id}{allow read:if admin()||(verified()&&resource.data.uid==request.auth.uid);allow create:if verified()&&id==request.resource.data.examId+'_'+request.auth.uid&&request.resource.data.uid==request.auth.uid&&request.resource.data.status=='in_progress'&&request.resource.data.startedAt==request.time&&pub(request.resource.data.examId);allow update:if admin()||(verified()&&resource.data.uid==request.auth.uid&&resource.data.status=='in_progress'&&request.resource.data.uid==resource.data.uid&&request.resource.data.startedAt==resource.data.startedAt&&((request.resource.data.status=='in_progress'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers','marked','visited','tabSwitchCount','updatedAt']))||(request.resource.data.status=='submitted'&&request.resource.data.submittedAt==request.time)));allow delete:if admin();} match /leaderboard/{e}/entries/{u}{allow read:if verified();allow create:if verified()&&request.auth.uid==u&&exists(ap(e))&&get(ap(e)).data.status=='submitted';allow update,delete:if admin();} match /{p=**}{allow read,write:if false;} }}
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){ return request.auth != null; }
+  function verified(){ return signed() && request.auth.token.email_verified == true; }
+  function admin(){ return verified() && request.auth.token.email == 'tausifrahamanraiyan6565@gmail.com'; }
+  function published(e){ return exists(/databases/$(database)/documents/exams/$(e)) && get(/databases/$(database)/documents/exams/$(e)).data.status == 'published'; }
+  function attemptPath(e){ return /databases/$(database)/documents/attempts/$(e + '_' + request.auth.uid); }
+  match /users/{uid} {
+   allow read: if verified() && (request.auth.uid == uid || admin());
+   allow create: if verified() && request.auth.uid == uid && request.resource.data.email == request.auth.token.email && request.resource.data.role == (admin() ? 'admin' : 'student');
+   allow update: if verified() && request.auth.uid == uid && request.resource.data.email == request.auth.token.email && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','photoURL','lastLoginAt']);
+   allow delete: if false;
+  }
+  match /exams/{examId} {
+   allow read: if verified() && (resource.data.status == 'published' || admin());
+   allow write: if admin();
+   match /questions/{qid} {
+    allow read: if verified() && (published(examId) || admin());
+    allow write: if admin();
+   }
+  }
+  match /examKeys/{examId} {
+   allow read, write: if false;
+   match /answers/{qid} {
+    allow read: if admin() || (verified() && exists(attemptPath(examId)) && get(attemptPath(examId)).data.status == 'submitted' && get(attemptPath(examId)).data.uid == request.auth.uid);
+    allow write: if admin();
+   }
+  }
+  match /attempts/{attemptId} {
+   allow read: if admin() || (verified() && resource.data.uid == request.auth.uid);
+   allow create: if verified()
+    && attemptId == request.resource.data.examId + '_' + request.auth.uid
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.status == 'in_progress'
+    && request.resource.data.startedAt == request.time
+    && published(request.resource.data.examId)
+    && request.resource.data.keys().hasOnly(['examId','uid','name','status','startedAt','shuffleSeed','order','optionMap','answers','marked','tabSwitchCount']);
+   allow update: if admin() || (verified()
+    && resource.data.uid == request.auth.uid
+    && resource.data.status == 'in_progress'
+    && request.resource.data.uid == resource.data.uid
+    && request.resource.data.examId == resource.data.examId
+    && request.resource.data.startedAt == resource.data.startedAt
+    && (
+      (request.resource.data.status == 'in_progress' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers','marked','visited','tabSwitchCount','updatedAt']))
+      ||
+      (request.resource.data.status == 'submitted'
+       && request.resource.data.submittedAt == request.time
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers','marked','status','submittedAt','autoSubmitted','timeTakenSeconds','deviceInfo']))
+    ));
+   allow update: if admin() || (verified()
+    && resource.data.uid == request.auth.uid
+    && resource.data.status == 'submitted'
+    && !resource.data.keys().hasAny(['gradedAt'])
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score','correct','wrong','skipped','accuracy','questionsSnapshot','gradedAt','verified'])
+    && request.resource.data.gradedAt == request.time
+    && request.resource.data.verified == false);
+   allow delete: if admin();
+  }
+  match /leaderboard/{examId}/entries/{uid} {
+   allow read: if verified();
+   allow create: if verified() && request.auth.uid == uid
+    && exists(attemptPath(examId))
+    && get(attemptPath(examId)).data.status == 'submitted'
+    && request.resource.data.uid == uid
+    && request.resource.data.verified == false;
+   allow update, delete: if admin();
+  }
+  match /{document=**} { allow read, write: if false; }
+ }
+}
