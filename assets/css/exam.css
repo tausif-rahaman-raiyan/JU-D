@@ -913,3 +913,27 @@
   --question-card-bg: #38271F;
   --question-card-border: #75513D;
 }
+
+
+/* Mixed text + image content inside imported questions and answer options. */
+.rich-content {
+  overflow-wrap: anywhere;
+}
+.rich-content-image,
+.option-rich-image {
+  display: block;
+  max-width: min(100%, 560px);
+  max-height: 360px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.option-rich-image {
+  max-width: min(100%, 320px);
+  max-height: 220px;
+  margin: 8px 0 2px;
+}
