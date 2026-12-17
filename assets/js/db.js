@@ -783,8 +783,8 @@ export async function saveExamWithQuestions(meta, questions, editingId = null) {
     negativeMarking: meta.negativeMarkingMilli / 1000,
     totalMarksMilli,
     totalMarks: totalMarksMilli / 1000,
-    shuffleQuestions: Boolean(meta.shuffleQuestions),
-    shuffleOptions: Boolean(meta.shuffleOptions),
+    shuffleQuestions: false,
+    shuffleOptions: false,
     status: meta.status,
     instructions: (meta.instructions || [])
       .slice(0, LIMITS.MAX_INSTRUCTIONS)
