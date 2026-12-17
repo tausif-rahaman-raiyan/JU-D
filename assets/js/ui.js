@@ -854,7 +854,7 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
         ? el("span", { class: "chip-static chip-success", text: "Correct" })
         : q.userAnswer
           ? el("span", { class: "chip-static chip-danger", text: "Wrong" })
-          : el("span", { class: "chip-static", text: "Skipped" });
+          : el("span", { class: "chip-static chip-warning", text: "Skipped" });
 
       const options = Array.isArray(q.optionsInOrder) ? q.optionsInOrder : [];
       const optNodes = options.map((opt, idx) => {
