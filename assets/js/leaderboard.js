@@ -77,7 +77,7 @@ function renderPodium(items, mode) {
           : `${formatMilli(row.totalSumMilli || 0, 2)} / ${formatMilli(row.maxSumMilli || 0)}`;
       const subLabel =
         mode === "exam"
-          ? `Exam ${formatMilli(row.examMarksMilli || 0, 2)} + GPA ${formatMilli(row.gpaMarksMilli || 0, 2)} · ${formatDuration(row.timeTakenSeconds || 0)} · Best on attempt ${row.bestAttemptNumber || 1} of ${row.attemptCount || 1}`
+          ? `Exam ${formatMilli(row.examMarksMilli || 0, 2)} + GPA ${formatMilli(row.gpaMarksMilli || 0, 2)} · ${formatDuration(row.timeTakenSeconds || 0)} · Best attempt ${row.bestAttemptNumber || 1} / ${row.attemptCount || 1}`
           : `${row.examsTaken} exam${row.examsTaken === 1 ? "" : "s"} · Avg ${formatMilli(row.avgMilli || 0, 2)} · ${formatDuration(row.timeSum || 0)}`;
       return el(
         "div",
@@ -130,7 +130,7 @@ function renderPerExamRows(examId, rows) {
           }),
           el("span", {
             class: "text-xs muted mono tnum",
-            text: `(Exam ${formatMilli(me.examMarksMilli, 2)} + GPA ${formatMilli(me.gpaMarksMilli, 2)} · ${formatDuration(me.timeTakenSeconds)} · Best on attempt ${me.bestAttemptNumber || 1} of ${me.attemptCount || 1})`,
+            text: `(Exam ${formatMilli(me.examMarksMilli, 2)} + GPA ${formatMilli(me.gpaMarksMilli, 2)} · ${formatDuration(me.timeTakenSeconds)} · Best attempt ${me.bestAttemptNumber || 1} / ${me.attemptCount || 1})`,
           })
         ),
         el("a", {
@@ -170,7 +170,7 @@ function renderPerExamRows(examId, rows) {
           el("td", { class: "mono tnum", text: `${formatMilli(row.gpaMarksMilli || 0, 2)} / 10` }),
           el("td", { class: "mono tnum font-semibold", text: `${formatMilli(row.totalScoreMilli || 0, 2)} / ${formatMilli(maxTotal)}` }),
           el("td", { class: "mono tnum text-xs muted", text: `${row.correct || 0} / ${row.wrong || 0}` }),
-          el("td", { class: "mono tnum", text: `Attempt ${row.bestAttemptNumber || 1} of ${row.attemptCount || 1}` }),
+          el("td", { class: "mono tnum", text: `Attempt ${row.bestAttemptNumber || 1} / ${row.attemptCount || 1}` }),
           el("td", { class: "mono tnum text-xs", text: formatDuration(row.timeTakenSeconds || 0) }),
           el(
             "td",
