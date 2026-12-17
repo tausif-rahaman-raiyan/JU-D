@@ -63,7 +63,6 @@ let examsUnsub = null;
 let allPublishedExams = [];
 let attemptsByExam = new Map();
 let activeSubject = "All";
-let activePreviousYearFilter = false;
 let searchTerm = "";
 let gpaPrompted = false;
 let profileLoaded = false;
@@ -448,27 +447,17 @@ function renderGpaSummary() {
 
 function renderSubjectChips() {
   const wrap = $("subjectChips");
-  const filters = [
-    { label: "All", type: "all" },
-    { label: "Previous year question", type: "previous" },
-    ...SUBJECTS.map((label) => ({ label, type: "subject" })),
-  ];
+  if (!wrap) return;
+  const filters = ["All", ...SUBJECTS];
   wrap.replaceChildren(
-    ...filters.map((filter) =>
+    ...filters.map((label) =>
       el("button", {
         type: "button",
         class: "chip",
-        "aria-pressed": String(
-          filter.type === "all"
-            ? activeSubject === "All" && !activePreviousYearFilter
-            : filter.type === "previous"
-              ? activePreviousYearFilter
-              : !activePreviousYearFilter && activeSubject === filter.label
-        ),
-        text: filter.label,
+        "aria-pressed": String(activeSubject === label),
+        text: label,
         onClick: () => {
-          activePreviousYearFilter = filter.type === "previous";
-          activeSubject = filter.type === "subject" ? filter.label : "All";
+          activeSubject = label;
           renderSubjectChips();
           renderExamCards();
         },
@@ -513,7 +502,6 @@ function renderExamCards() {
   const grid = $("examGrid");
   const term = searchTerm.trim().toLowerCase();
   const filtered = allPublishedExams.filter((exam) => {
-    if (activePreviousYearFilter && !isPreviousYearQuestion(exam)) return false;
     if (activeSubject !== "All" && exam.subject !== activeSubject) return false;
     if (term) {
       const hay = `${exam.title || ""} ${exam.subject || ""} ${exam.description || ""}`.toLowerCase();
@@ -527,14 +515,13 @@ function renderExamCards() {
 
   if (!filtered.length) {
     const clearBtn =
-      activeSubject !== "All" || activePreviousYearFilter || term
+      activeSubject !== "All" || term
         ? el("button", {
             type: "button",
             class: "btn btn-secondary btn-sm mt-2",
             text: "Clear filters",
             onClick: () => {
               activeSubject = "All";
-              activePreviousYearFilter = false;
               searchTerm = "";
               $("examSearch").value = "";
               renderSubjectChips();
@@ -688,7 +675,7 @@ function mountStudentHomeHint(hint) {
     renderGpaSummary();
   } else {
     $("gpaSummaryBar").hidden = true;
-    $("editGpaBtn").hidden = true;
+    if ($("editGpaBtn")) $("editGpaBtn").hidden = true;
   }
 
   hydrateCachedHome(hint.uid);
