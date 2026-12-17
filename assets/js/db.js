@@ -1192,9 +1192,9 @@ export async function saveAttemptGradeOnce(examId, uid, gradePayload) {
 /**
  * Admin recalculation/verification write (can update an already-graded attempt and set verified).
  */
-export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderboardPayload) {
+export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderboardPayload, attemptId = `${examId}_${uid}`) {
   const batch = writeBatch(db);
-  batch.update(doc(db, "attempts", `${examId}_${uid}`), {
+  batch.update(doc(db, "attempts", attemptId), {
     ...gradePayload,
     verified: true,
     gradedAt: serverTimestamp(),
@@ -1208,7 +1208,7 @@ export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderbo
     verified: true,
     gradedAt: serverTimestamp(),
   });
-  await fsRun(OperationType.WRITE, `attempts/${examId}_${uid}`, () => batch.commit());
+  await fsRun(OperationType.WRITE, `attempts/${attemptId}`, () => batch.commit());
   cacheClear(`user_attempts_${uid}`);
   cacheClear(`lb_${examId}`);
   cacheClear("admin_data");
