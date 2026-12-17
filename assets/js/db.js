@@ -971,13 +971,11 @@ export async function duplicateExam(examId) {
 }
 
 /** @param {string} examId @param {string} uid */
-export async function getAttempt(examId, uid, attemptId = null) {
-  if (attemptId) {
-    const snap = await fsRun(OperationType.GET, `attempts/${attemptId}`, () => getDoc(doc(db, "attempts", attemptId)));
-    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-  }
-  const rows = await listUserAttempts(uid);
-  return rows.find((row) => row.examId === examId) || null;
+export async function getAttempt(examId, uid) {
+  const attemptId = `${examId}_${uid}`;
+  const path = `attempts/${attemptId}`;
+  const snap = await fsRun(OperationType.GET, path, () => getDoc(doc(db, "attempts", attemptId)));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
 /** Lists all attempts belonging to a specific user (bounded at 100, cached in session). */
@@ -1018,9 +1016,7 @@ export async function listAllUsers() {
  * Atomically starts a one-time attempt and locks the student's GPA via a transaction.
  */
 export async function createAttemptAtomic({ exam, user, isAdmin, shuffleSeed, order, optionMap }) {
-  const priorAttempts = await listUserAttempts(user.uid);
-  const attemptNo = priorAttempts.filter((row) => row.examId === exam.id).length + 1;
-  const attemptId = crypto.randomUUID();
+  const attemptId = `${exam.id}_${user.uid}`;
   const attemptRef = doc(db, "attempts", attemptId);
   const userRef = doc(db, "users", user.uid);
   const path = `attempts/${attemptId}`;
@@ -1064,7 +1060,6 @@ export async function createAttemptAtomic({ exam, user, isAdmin, shuffleSeed, or
 
         tx.set(attemptRef, {
           examId: exam.id,
-          attemptNo,
           examTitle: String(exam.title || "").slice(0, LIMITS.MAX_TITLE),
           examSubject: String(exam.subject || "").slice(0, LIMITS.MAX_SUBJECT),
           durationMinutes: Number(exam.durationMinutes || LIMITS.DEFAULT_DURATION_MIN),
@@ -1127,8 +1122,8 @@ export async function createAttemptAtomic({ exam, user, isAdmin, shuffleSeed, or
  * Refreshes the server clock offset when resuming an in-progress attempt on a new tab/device.
  * Intended to run in the background so resuming never stalls the UI.
  */
-export async function syncServerClockOnResume(examId, uid, attemptId = `${examId}_${uid}`) {
-  const attemptRef = doc(db, "attempts", attemptId);
+export async function syncServerClockOnResume(examId, uid) {
+  const attemptRef = doc(db, "attempts", `${examId}_${uid}`);
   const localBefore = Date.now();
   try {
     await updateDoc(attemptRef, { updatedAt: serverTimestamp() });
@@ -1143,10 +1138,10 @@ export async function syncServerClockOnResume(examId, uid, attemptId = `${examId
 }
 
 /** Saves in-progress attempt state (debounced by caller). */
-export async function saveAttemptProgress(examId, uid, patch, attemptId = `${examId}_${uid}`) {
-  const path = `attempts/${attemptId}`;
+export async function saveAttemptProgress(examId, uid, patch) {
+  const path = `attempts/${examId}_${uid}`;
   await fsRun(OperationType.UPDATE, path, () =>
-    updateDoc(doc(db, "attempts", attemptId), {
+    updateDoc(doc(db, "attempts", `${examId}_${uid}`), {
       answers: patch.answers,
       marked: patch.marked,
       timeSpentPerQuestion: patch.timeSpentPerQuestion,
@@ -1159,10 +1154,10 @@ export async function saveAttemptProgress(examId, uid, patch, attemptId = `${exa
 /**
  * Transitions an attempt from in_progress to submitted (immutable afterwards).
  */
-export async function submitAttempt(examId, uid, { answers, marked, timeSpentPerQuestion, tabSwitchCount, timeTakenSeconds, autoSubmitted, lateSubmit }, attemptId = `${examId}_${uid}`) {
-  const path = `attempts/${attemptId}`;
+export async function submitAttempt(examId, uid, { answers, marked, timeSpentPerQuestion, tabSwitchCount, timeTakenSeconds, autoSubmitted, lateSubmit }) {
+  const path = `attempts/${examId}_${uid}`;
   await fsRun(OperationType.UPDATE, path, () =>
-    updateDoc(doc(db, "attempts", attemptId), {
+    updateDoc(doc(db, "attempts", `${examId}_${uid}`), {
       answers,
       marked,
       timeSpentPerQuestion,
@@ -1182,10 +1177,10 @@ export async function submitAttempt(examId, uid, { answers, marked, timeSpentPer
  * Writes the one-time grading payload onto a submitted attempt.
  * Rules enforce that answers stay unchanged and gradedAt can only be written once by students.
  */
-export async function saveAttemptGradeOnce(examId, uid, gradePayload, attemptId = `${examId}_${uid}`) {
-  const path = `attempts/${attemptId}`;
+export async function saveAttemptGradeOnce(examId, uid, gradePayload) {
+  const path = `attempts/${examId}_${uid}`;
   await fsRun(OperationType.UPDATE, path, () =>
-    updateDoc(doc(db, "attempts", attemptId), {
+    updateDoc(doc(db, "attempts", `${examId}_${uid}`), {
       ...gradePayload,
       gradedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -1197,9 +1192,9 @@ export async function saveAttemptGradeOnce(examId, uid, gradePayload, attemptId 
 /**
  * Admin recalculation/verification write (can update an already-graded attempt and set verified).
  */
-export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderboardPayload, attemptId = `${examId}_${uid}`) {
+export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderboardPayload) {
   const batch = writeBatch(db);
-  batch.update(doc(db, "attempts", attemptId), {
+  batch.update(doc(db, "attempts", `${examId}_${uid}`), {
     ...gradePayload,
     verified: true,
     gradedAt: serverTimestamp(),
@@ -1225,12 +1220,10 @@ export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderbo
 export async function createLeaderboardEntryOnce(examId, uid, entry) {
   const path = `leaderboard/${examId}/entries/${uid}`;
   const ref = doc(db, "leaderboard", examId, "entries", uid);
-  await fsRun(OperationType.WRITE, path, () =>
+  await fsRun(OperationType.CREATE, path, () =>
     setDoc(ref, {
       uid,
       examId,
-      attemptId: String(entry.attemptId || ""),
-      attemptNo: Math.max(1, Number(entry.attemptNo) || 1),
       name: sanitizeName(entry.name),
       photoURL: sanitizeHttpUrl(entry.photoURL) || null,
       examMarksMilli: entry.examMarksMilli,
