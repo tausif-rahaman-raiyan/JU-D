@@ -612,7 +612,10 @@ service cloud.firestore {
       ) || (
         isOwner(uid) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL']) &&
-        isValidLeaderboardEntry(incoming(), examId, uid)
+        incoming().name is string &&
+        incoming().name.size() >= 1 &&
+        incoming().name.size() <= 120 &&
+        (incoming().photoURL == null || isValidUrl(incoming().photoURL))
       );
       allow delete: if isAdmin();
     }
