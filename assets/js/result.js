@@ -279,12 +279,13 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
           await saveAttemptGradeOnce(examId, targetUid, grade, attempt.id);
           try {
             const history = await listUserAttempts(targetUid).catch(() => []);
-            const scoredAttempts = (Array.isArray(history) ? history : [])
-              .filter((item) => item.examId === examId && item.status === "submitted" && typeof item.totalScoreMilli === "number");
-            if (!scoredAttempts.some((item) => item.id === attempt.id)) {
-              scoredAttempts.push({ ...attempt, ...grade, status: "submitted" });
+            const submittedAttempts = (Array.isArray(history) ? history : [])
+              .filter((item) => item.examId === examId && item.status === "submitted");
+            if (!submittedAttempts.some((item) => item.id === attempt.id)) {
+              submittedAttempts.push({ ...attempt, ...grade, status: "submitted" });
             }
-            const chronologicalAttempts = [...scoredAttempts].sort((x, y) =>
+            const scoredAttempts = submittedAttempts.filter((item) => typeof item.totalScoreMilli === "number");
+            const chronologicalAttempts = [...submittedAttempts].sort((x, y) =>
               Number(x.startedAt?.toMillis?.() || x.startedAt || 0) - Number(y.startedAt?.toMillis?.() || y.startedAt || 0)
             );
             scoredAttempts.sort((x, y) => Number(y.totalScoreMilli || 0) - Number(x.totalScoreMilli || 0) ||
@@ -302,7 +303,7 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
               skipped: bestAttempt.skipped,
             };
             const bestPayload = buildLeaderboardPayload(bestAttempt, bestGrade, targetUid === user.uid ? user.photoURL : null);
-            bestPayload.attemptCount = Math.max(1, scoredAttempts.length);
+            bestPayload.attemptCount = Math.max(1, submittedAttempts.length);
             bestPayload.bestAttemptNumber = bestAttemptNumber;
             await createLeaderboardEntryOnce(examId, targetUid, bestPayload, attempt.id, bestAttempt.id || attempt.id);
           } catch {
