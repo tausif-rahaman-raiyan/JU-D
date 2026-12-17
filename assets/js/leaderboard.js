@@ -23,7 +23,7 @@ import {
   formatMilli,
   isValidDocId,
   sanitizeName,
-} from "./utils.js?v=20261217-global-12h";
+} from "./utils.js?v=20261217-uppercase-am-pm";
 
 const MAX_OVERALL_EXAMS = 25;
 
