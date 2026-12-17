@@ -7,12 +7,12 @@
     "durationMinutes": 50,
     "totalQuestions": 5,
     "marksPerQuestion": 1.125,
-    "negativeMarking": 0.25,
+    "negativeMarking": 0.20,
     "shuffleQuestions": true,
     "shuffleOptions": true,
     "instructions": [
       "Each correct answer awards 1.125 marks.",
-      "Each wrong answer deducts 0.25 marks; skipped questions carry 0.",
+      "Each wrong answer deducts 0.20 marks; skipped questions carry 0.",
       "The timer cannot be paused once started."
     ]
   },
