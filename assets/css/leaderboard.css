@@ -78,7 +78,14 @@
 .podium-card.rank-1-card {
   border-color: rgba(79, 70, 229, 0.45);
   box-shadow: var(--shadow-md);
+  transform: scale(1.07);
+  z-index: 1;
 }
+.podium-card.rank-2-card,
+.podium-card.rank-3-card { transform: translateY(16px); }
+.podium-card.rank-3-card { order: 1; }
+.podium-card.rank-1-card { order: 2; }
+.podium-card.rank-2-card { order: 3; }
 
 .podium-score {
   font-family: var(--font-mono);
@@ -137,7 +144,14 @@
 @media (max-width: 768px) {
   .podium-grid {
     grid-template-columns: 1fr;
+    gap: var(--space-3);
   }
+  .podium-card.rank-1-card,
+  .podium-card.rank-2-card,
+  .podium-card.rank-3-card { transform: none; }
+  .podium-card.rank-1-card { order: 1; }
+  .podium-card.rank-2-card { order: 2; }
+  .podium-card.rank-3-card { order: 3; }
 }
 
 .attempt-choice-label { column-gap: 18px !important; }
