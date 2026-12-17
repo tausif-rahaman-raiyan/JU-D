@@ -71,7 +71,7 @@ import {
   toDatetimeLocalValue,
   toMilli,
   toMillis,
-} from "./utils.js?v=20261217-retakes";
+} from "./utils.js?v=20261217-global-12h";
 import { buildTemplateJson, parseAndValidateJsonText, validateQuestions } from "./validator.js";
 
 function createBlankEditor() {
