@@ -821,7 +821,7 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
     "aria-label": "Search questions",
   });
   const listWrap = el("div", { class: "stack-3" });
-  let renderLimit = 40;
+  const renderLimit = Number.POSITIVE_INFINITY;
 
   const renderList = () => {
     const term = searchTerm.trim().toLowerCase();
@@ -931,23 +931,6 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
       return details;
     });
 
-    if (filtered.length > renderLimit) {
-      nodes.push(
-        el(
-          "button",
-          {
-            type: "button",
-            class: "btn btn-secondary",
-            onClick: () => {
-              renderLimit += 40;
-              renderList();
-            },
-          },
-          `Show more (${filtered.length - renderLimit} remaining)`
-        )
-      );
-    }
-
     listWrap.replaceChildren(...nodes);
   };
 
@@ -980,10 +963,8 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
     class: "btn btn-ghost btn-sm no-print",
     text: "Expand all",
     onClick: () => {
-      const cards = listWrap.querySelectorAll("details.review-card");
-      const anyClosed = Array.from(cards).some((d) => !d.open);
-      cards.forEach((d) => { d.open = anyClosed; });
-      expandAllBtn.textContent = anyClosed ? "Collapse all" : "Expand all";
+      listWrap.querySelectorAll("details.review-card").forEach((d) => { d.open = true; });
+      expandAllBtn.textContent = "Expand all";
     },
   });
 
