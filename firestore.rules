@@ -601,7 +601,7 @@ service cloud.firestore {
         isOwner(uid) && isPublishedExam(examId) &&
         isValidLeaderboardEntry(incoming(), examId, uid) &&
         matchesGradedAttempt(incoming(), examId, uid) &&
-        incoming().attemptCount >= (('attemptCount' in existing()) ? existing().attemptCount : 1) + 1
+        incoming().attemptCount >= (('attemptCount' in existing()) ? existing().attemptCount : 1) && (incoming().attemptCount > (('attemptCount' in existing()) ? existing().attemptCount : 1) || incoming().bestAttemptId != existing().bestAttemptId || incoming().lastAttemptId != existing().lastAttemptId)
       );
       allow delete: if isAdmin();
     }
