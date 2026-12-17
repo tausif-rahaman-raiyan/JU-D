@@ -33,10 +33,29 @@ const state = {
   scope: "exam",
   exams: [],
   selectedExamId: "",
+  category: "all",
   loadToken: 0,
   renderedExamId: "",
   controlsWired: false,
 };
+
+function matchesCategory(exam, category) {
+  if (!category || category === "all") return true;
+  const value = `${exam.title || ""} ${exam.subject || ""}`.toLowerCase().replace(/[_-]+/g, " ");
+  if (category === "previous") return /previous\s*year|pyq/.test(value);
+  if (category === "botany") return /botany/.test(value);
+  if (category === "zoology") return /zoology/.test(value);
+  if (category === "chem1") return /chem(?:istry)?\s*(?:1st|first|1\b)|(?:1st|first|1\b).*chem/.test(value);
+  if (category === "chem2") return /chem(?:istry)?\s*(?:2nd|second|2\b)|(?:2nd|second|2\b).*chem/.test(value);
+  if (category === "iq") return /\biq\b|intelligence/.test(value);
+  if (category === "bengali") return /bengali|bangla/.test(value);
+  if (category === "english") return /english/.test(value);
+  return true;
+}
+
+function getFilteredExams() {
+  return state.exams.filter((exam) => matchesCategory(exam, state.category));
+}
 
 function renderRankCell(rank) {
   const cls = rank <= 3 ? `rank-cell rank-${rank}` : "rank-cell";
@@ -68,9 +87,10 @@ function renderPodium(items, mode) {
     podium.hidden = true;
     return;
   }
+  const arranged = [top[2], top[0], top[1]].filter(Boolean);
   podium.replaceChildren(
-    ...top.map((row, idx) => {
-      const rank = idx + 1;
+    ...arranged.map((row) => {
+      const rank = items.indexOf(row) + 1;
       const scoreLabel =
         mode === "exam"
           ? `${formatMilli(row.totalScoreMilli || 0, 2)} / ${formatMilli(row.maxTotalMilli || 100000)}`
@@ -81,7 +101,7 @@ function renderPodium(items, mode) {
           : `${row.examsTaken} exam${row.examsTaken === 1 ? "" : "s"} · Avg ${formatMilli(row.avgMilli || 0, 2)} · ${formatDuration(row.timeSum || 0)}`;
       return el(
         "div",
-        { class: rank === 1 ? "podium-card rank-1-card" : "podium-card" },
+        { class: `podium-card rank-${rank}-card` },
         renderRankCell(rank),
         createAvatar(row.name, row.photoURL),
         el("strong", { class: "truncate", style: { maxWidth: "100%" }, text: sanitizeName(row.name) }),
@@ -113,6 +133,7 @@ function renderPerExamRows(examId, rows) {
   }
 
   renderPodium(rows, "exam");
+  $("pinnedMe").hidden = true;
 
     const myIdx = rows.findIndex((r) => r.uid === state.user.uid);
     const pinned = $("pinnedMe");
@@ -139,22 +160,23 @@ function renderPerExamRows(examId, rows) {
           text: "View my result",
         })
       );
-      pinned.hidden = false;
+      pinned.hidden = true;
     } else {
       pinned.hidden = true;
     }
 
+    const remainingRows = rows.slice(3);
     const tbody = el(
       "tbody",
       {},
-      ...rows.map((row, idx) => {
+      ...remainingRows.map((row, idx) => {
         const isMe = row.uid === state.user.uid;
         const maxTotal = Number(row.maxTotalMilli || Number(row.totalMarksMilli || 90000) + LIMITS.MAX_GPA_MILLI);
         const examMax = Number(row.totalMarksMilli || Math.max(0, maxTotal - LIMITS.MAX_GPA_MILLI));
         return el(
           "tr",
           { class: isMe ? "is-me" : "" },
-          el("td", {}, renderRankCell(idx + 1)),
+          el("td", {}, renderRankCell(idx + 4)),
           el(
             "td",
             {},
@@ -185,7 +207,7 @@ function renderPerExamRows(examId, rows) {
     );
 
     $("boardRoot").replaceChildren(
-      el(
+      ...(remainingRows.length ? [el(
         "div",
         { class: "table-wrap" },
         el(
@@ -210,7 +232,7 @@ function renderPerExamRows(examId, rows) {
           ),
           tbody
         )
-      )
+      )] : [])
     );
 }
 
@@ -253,7 +275,8 @@ async function loadOverall() {
   errEl.hidden = true;
   renderLoading();
 
-  const slice = state.exams.slice(0, MAX_OVERALL_EXAMS);
+  const filteredExams = getFilteredExams();
+  const slice = filteredExams.slice(0, MAX_OVERALL_EXAMS);
   if (!slice.length) {
     $("boardRoot").replaceChildren(
       createEmptyState({
@@ -323,6 +346,7 @@ async function loadOverall() {
     }
 
     renderPodium(rows, "overall");
+    $("pinnedMe").hidden = true;
 
     const myIdx = rows.findIndex((r) => r.uid === state.user.uid);
     const pinned = $("pinnedMe");
@@ -344,20 +368,21 @@ async function loadOverall() {
           })
         )
       );
-      pinned.hidden = false;
+      pinned.hidden = true;
     } else {
       pinned.hidden = true;
     }
 
+    const remainingRows = rows.slice(3);
     const tbody = el(
       "tbody",
       {},
-      ...rows.map((row, idx) => {
+      ...remainingRows.map((row, idx) => {
         const isMe = row.uid === state.user.uid;
         return el(
           "tr",
           { class: isMe ? "is-me" : "" },
-          el("td", {}, renderRankCell(idx + 1)),
+          el("td", {}, renderRankCell(idx + 4)),
           el(
             "td",
             {},
@@ -387,7 +412,7 @@ async function loadOverall() {
         })
       );
     }
-    children.push(
+    if (remainingRows.length) children.push(
       el(
         "div",
         { class: "table-wrap" },
@@ -430,8 +455,10 @@ function setScope(scope) {
   updateTabIndicator(tablist);
 
   const select = $("examSelect");
+  const categorySelect = $("categorySelect");
+  categorySelect.hidden = false;
   if (scope === "exam") {
-    select.hidden = state.exams.length === 0;
+    select.hidden = getFilteredExams().length === 0;
     if (state.selectedExamId) {
       loadPerExam(state.selectedExamId);
     } else {
@@ -459,8 +486,12 @@ function populateExamSelect(exams) {
     state.selectedExamId = exams[0]?.id || "";
   }
   const select = $("examSelect");
+  const filtered = getFilteredExams();
+  if (!filtered.some((e) => e.id === state.selectedExamId)) {
+    state.selectedExamId = filtered[0]?.id || "";
+  }
   select.replaceChildren(
-    ...exams.map((exam) =>
+    ...filtered.map((exam) =>
       el("option", {
         value: exam.id,
         selected: exam.id === state.selectedExamId,
@@ -468,7 +499,7 @@ function populateExamSelect(exams) {
       })
     )
   );
-  select.hidden = state.scope !== "exam" || exams.length === 0;
+  select.hidden = state.scope !== "exam" || filtered.length === 0;
 }
 
 function wireControlsOnce() {
@@ -479,6 +510,25 @@ function wireControlsOnce() {
     btn.addEventListener("click", () => setScope(btn.getAttribute("data-board-tab")));
   });
   window.addEventListener("resize", () => updateTabIndicator(tablist));
+
+  const categorySelect = $("categorySelect");
+  categorySelect.addEventListener("change", () => {
+    state.category = categorySelect.value;
+    populateExamSelect(state.exams);
+    if (state.scope === "exam") {
+      if (state.selectedExamId) loadPerExam(state.selectedExamId);
+      else {
+        $("pinnedMe").hidden = true;
+        $("podiumGrid").hidden = true;
+        $("boardRoot").replaceChildren(createEmptyState({
+          title: "No exams in this category",
+          description: "Choose another category to see its published exams.",
+        }));
+      }
+    } else {
+      loadOverall();
+    }
+  });
 
   const select = $("examSelect");
   select.addEventListener("change", () => {
