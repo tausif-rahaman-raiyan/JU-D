@@ -1226,7 +1226,7 @@ export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderbo
 /**
  * Creates the student's one-time leaderboard entry after grading.
  */
-export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId = `${examId}_${uid}`) {
+export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId = `${examId}_${uid}`, bestAttemptId = attemptId) {
   const path = `leaderboard/${examId}/entries/${uid}`;
   const ref = doc(db, "leaderboard", examId, "entries", uid);
   await fsRun(OperationType.WRITE, path, () => runTransaction(db, async (tx) => {
@@ -1245,7 +1245,7 @@ export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId =
       skipped: best.skipped, timeTakenSeconds: best.timeTakenSeconds,
       verified: Boolean(best.verified), submittedAt: toFirestoreTimestamp(best.submittedAt),
       gradedAt: serverTimestamp(), attemptCount: previous ? Number(previous.attemptCount || 1) + 1 : 1,
-      bestAttemptId: better ? attemptId : (previous.bestAttemptId || `${examId}_${uid}`),
+      bestAttemptId: better ? bestAttemptId : (previous.bestAttemptId || `${examId}_${uid}`),
       lastAttemptId: attemptId,
     });
   }));
