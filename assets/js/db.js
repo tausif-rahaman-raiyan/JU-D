@@ -971,11 +971,15 @@ export async function duplicateExam(examId) {
 }
 
 /** @param {string} examId @param {string} uid */
-export async function getAttempt(examId, uid) {
-  const attemptId = `${examId}_${uid}`;
-  const path = `attempts/${attemptId}`;
-  const snap = await fsRun(OperationType.GET, path, () => getDoc(doc(db, "attempts", attemptId)));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+export async function getAttempt(examId, uid, attemptId = null) {
+  if (attemptId) {
+    const path = `attempts/${attemptId}`;
+    const snap = await fsRun(OperationType.GET, path, () => getDoc(doc(db, "attempts", attemptId)));
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  }
+  const attempts = await listUserAttempts(uid);
+  const matching = attempts.filter((item) => item.examId === examId);
+  return matching.find((item) => item.status === "in_progress") || matching[0] || null;
 }
 
 /** Lists all attempts belonging to a specific user (bounded at 100, cached in session). */
@@ -1016,7 +1020,9 @@ export async function listAllUsers() {
  * Atomically starts a one-time attempt and locks the student's GPA via a transaction.
  */
 export async function createAttemptAtomic({ exam, user, isAdmin, shuffleSeed, order, optionMap }) {
-  const attemptId = `${exam.id}_${user.uid}`;
+  // Every start gets a unique immutable record so completed attempts remain available.
+  const attemptToken = globalThis.crypto?.randomUUID?.().replace(/-/g, "").slice(0, 12) || `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const attemptId = `${exam.id}_${user.uid}_${attemptToken}`;
   const attemptRef = doc(db, "attempts", attemptId);
   const userRef = doc(db, "users", user.uid);
   const path = `attempts/${attemptId}`;
@@ -1122,8 +1128,8 @@ export async function createAttemptAtomic({ exam, user, isAdmin, shuffleSeed, or
  * Refreshes the server clock offset when resuming an in-progress attempt on a new tab/device.
  * Intended to run in the background so resuming never stalls the UI.
  */
-export async function syncServerClockOnResume(examId, uid) {
-  const attemptRef = doc(db, "attempts", `${examId}_${uid}`);
+export async function syncServerClockOnResume(examId, uid, attemptId = `${examId}_${uid}`) {
+  const attemptRef = doc(db, "attempts", attemptId);
   const localBefore = Date.now();
   try {
     await updateDoc(attemptRef, { updatedAt: serverTimestamp() });
@@ -1154,10 +1160,10 @@ export async function saveAttemptProgress(examId, uid, patch) {
 /**
  * Transitions an attempt from in_progress to submitted (immutable afterwards).
  */
-export async function submitAttempt(examId, uid, { answers, marked, timeSpentPerQuestion, tabSwitchCount, timeTakenSeconds, autoSubmitted, lateSubmit }) {
-  const path = `attempts/${examId}_${uid}`;
+export async function submitAttempt(examId, uid, { answers, marked, timeSpentPerQuestion, tabSwitchCount, timeTakenSeconds, autoSubmitted, lateSubmit }, attemptId = `${examId}_${uid}`) {
+  const path = `attempts/${attemptId}`;
   await fsRun(OperationType.UPDATE, path, () =>
-    updateDoc(doc(db, "attempts", `${examId}_${uid}`), {
+    updateDoc(doc(db, "attempts", attemptId), {
       answers,
       marked,
       timeSpentPerQuestion,
@@ -1177,10 +1183,10 @@ export async function submitAttempt(examId, uid, { answers, marked, timeSpentPer
  * Writes the one-time grading payload onto a submitted attempt.
  * Rules enforce that answers stay unchanged and gradedAt can only be written once by students.
  */
-export async function saveAttemptGradeOnce(examId, uid, gradePayload) {
-  const path = `attempts/${examId}_${uid}`;
+export async function saveAttemptGradeOnce(examId, uid, gradePayload, attemptId = `${examId}_${uid}`) {
+  const path = `attempts/${attemptId}`;
   await fsRun(OperationType.UPDATE, path, () =>
-    updateDoc(doc(db, "attempts", `${examId}_${uid}`), {
+    updateDoc(doc(db, "attempts", attemptId), {
       ...gradePayload,
       gradedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
