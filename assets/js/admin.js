@@ -72,7 +72,7 @@ import {
   toDatetimeLocalValue,
   toMilli,
   toMillis,
-} from "./utils.js?v=20261217-uppercase-am-pm";
+} from "./utils.js?v=20261217-rich-images-v1";
 import { buildTemplateJson, parseAndValidateJsonText, validateQuestions } from "./validator.js";
 
 function createBlankEditor() {
