@@ -301,7 +301,7 @@ service cloud.firestore {
 
     function isValidAttemptCreate(d, attemptId) {
       return d.keys().hasAll([
-          'examId', 'examTitle', 'examSubject', 'durationMinutes', 'totalMarksMilli',
+          'examId', 'attemptNo', 'examTitle', 'examSubject', 'durationMinutes', 'totalMarksMilli',
           'marksPerQuestionMilli', 'negativeMarkingMilli', 'uid', 'name', 'email',
           'gpaSnapshot', 'status', 'shuffleSeed', 'order', 'optionMap', 'answers',
           'marked', 'timeSpentPerQuestion', 'tabSwitchCount', 'deviceInfo',
@@ -316,8 +316,9 @@ service cloud.firestore {
         ]) &&
         isValidId(d.examId) &&
         isValidId(d.uid) &&
-        attemptId == d.examId + '_' + d.uid &&
+        isValidId(attemptId) &&
         d.uid == request.auth.uid &&
+        d.attemptNo is int && d.attemptNo >= 1 && d.attemptNo <= 10000 &&
         d.examTitle is string && d.examTitle.size() <= 200 &&
         d.examSubject is string && d.examSubject.size() <= 80 &&
         d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
@@ -418,17 +419,19 @@ service cloud.firestore {
       return isValidId(examId) &&
         isValidId(uid) &&
         d.keys().hasAll([
-          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'uid', 'examId', 'attemptId', 'attemptNo', 'name', 'photoURL', 'examMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
           'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
         ]) &&
         d.keys().hasOnly([
-          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'uid', 'examId', 'attemptId', 'attemptNo', 'name', 'photoURL', 'examMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
           'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
         ]) &&
         d.uid == uid &&
         d.examId == examId &&
+        d.attemptId is string && isValidId(d.attemptId) &&
+        d.attemptNo is int && d.attemptNo >= 1 &&
         d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
         (d.photoURL == null || isValidUrl(d.photoURL)) &&
         d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= 50000000 &&
@@ -447,8 +450,10 @@ service cloud.firestore {
     }
 
     function matchesGradedAttempt(d, examId, uid) {
-      let att = get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data;
-      return hasSubmittedAttempt(examId, uid) &&
+      let att = get(/databases/$(database)/documents/attempts/$(d.attemptId)).data;
+      return d.attemptId is string &&
+        exists(/databases/$(database)/documents/attempts/$(d.attemptId)) &&
+        att.examId == examId && att.uid == uid && att.status == 'submitted' &&
         'gradedAt' in att &&
         d.name == att.name &&
         d.timeTakenSeconds == att.timeTakenSeconds &&
@@ -606,6 +611,10 @@ service cloud.firestore {
         );
       allow update: if (
         isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+      ) || (
+        isOwner(uid) &&
+        isValidLeaderboardEntry(incoming(), examId, uid) &&
+        matchesGradedAttempt(incoming(), examId, uid)
       ) || (
         isOwner(uid) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL']) &&
