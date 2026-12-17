@@ -21,7 +21,7 @@ import {
   resetStudentAttempt,
   saveExamWithQuestions,
   setExamStatus,
-} from "./db.js?v=20261217-best-attempts-v3";
+} from "./db.js?v=20261217-best-attempts-v4";
 import {
   connectGitHubWithFirebase,
   deleteRepoExamFile,
