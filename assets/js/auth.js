@@ -516,6 +516,12 @@ function renderExamCards() {
       const activeAttempt = attempts.find((item) => item.status === "in_progress");
       const completedAttempts = attempts.filter((item) => item.status === "submitted");
       const latestCompleted = completedAttempts[0] || null;
+      const attemptNumberFor = (item) => {
+        const index = attempts.findIndex((entry) => entry.id === item?.id);
+        return index >= 0 ? attempts.length - index : 0;
+      };
+      const activeAttemptNumber = attemptNumberFor(activeAttempt);
+      const completedAttemptNumber = attemptNumberFor(latestCompleted);
       const win = getExamWindowState(exam);
 
       let statusNode;
@@ -534,15 +540,15 @@ function renderExamCards() {
       });
 
       if (activeAttempt) {
-        statusNode = el("span", { class: "chip-static chip-warning", text: "In progress" });
+        statusNode = el("span", { class: "chip-static chip-warning", text: `Attempt ${activeAttemptNumber || attempts.length} · In progress` });
         startButton.disabled = false;
         actionNode = startButton;
       } else if (latestCompleted) {
         const totalText = typeof latestCompleted.totalScoreMilli === "number"
           ? `${formatMilli(latestCompleted.totalScoreMilli, 2)} / ${formatMilli(latestCompleted.maxTotalMilli || marks.maxTotalMilli)}`
           : "Pending grade";
-        statusNode = el("span", { class: "chip-static chip-success", text: `Completed · ${totalText}` });
-        const viewButton = el("a", { class: "btn btn-secondary btn-sm", href: `./result.html?exam=${encodeURIComponent(exam.id)}`, text: "View result" });
+        statusNode = el("span", { class: "chip-static chip-success", text: `Attempt ${completedAttemptNumber || 1} · Completed · ${totalText}` });
+        const viewButton = el("a", { class: "btn btn-secondary btn-sm", href: `./result.html?exam=${encodeURIComponent(exam.id)}&attempt=${encodeURIComponent(latestCompleted.id)}`, text: "View result" });
         actionNode = el("div", { class: "exam-card-actions", style: { display: "inline-flex", flexDirection: "row", flexWrap: "nowrap", alignItems: "center", justifyContent: "flex-end", gap: "10px", whiteSpace: "nowrap", flexShrink: "0" } }, viewButton, startButton);
       } else {
         statusNode = el("span", { class: win.open ? "chip-static" : "chip-static chip-warning", text: win.open ? "Not attempted" : win.state === "upcoming" ? "Upcoming" : "Closed" });
