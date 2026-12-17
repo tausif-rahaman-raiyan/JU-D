@@ -643,7 +643,7 @@ export function openGpaModal({
   initial = null,
   required = false,
   title = "Save your GPA",
-  subtitle = "Enter your SSC and HSC GPA (0.00 to 5.00). GPA marks are locked once you start your first exam.",
+  subtitle = "Enter or update your SSC and HSC GPA (0.00 to 5.00). You can update it anytime.",
   onSave,
 }) {
   const sscInput = el("input", {
