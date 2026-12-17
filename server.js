@@ -226,6 +226,7 @@ async function requireVerifiedAdmin(req, res, next) {
 
 function getGitHubConfig() {
   const token = (
+    process.env.GIT_TOKEN ||
     process.env.GH_TOKEN ||
     process.env.GH_PAT ||
     process.env.REPO_SYNC_TOKEN ||
@@ -400,7 +401,7 @@ function mapGitHubFailure(status, fallbackMsg) {
   if (status === 401 || status === 403) {
     return makeHttpError(
       502,
-      'GitHub rejected the configured token (GH_TOKEN). Verify the token is valid and has "Contents: Read and write" permission on this repository.'
+      'GitHub rejected the configured token (GIT_TOKEN / GH_TOKEN). Verify the token is valid and has "Contents: Read and write" permission on this repository.'
     );
   }
   if (status === 404) {
@@ -555,7 +556,7 @@ githubRouter.put('/file', async (req, res) => {
   if (cfg.error) return res.status(500).json({ error: cfg.error });
   if (!cfg.token) {
     return res.status(503).json({
-      error: 'GitHub sync token is not configured on this server. Add GH_TOKEN (or REPO_SYNC_TOKEN) in Settings > Secrets to enable auto-upload.',
+      error: 'GitHub sync token is not configured on this server. Add GIT_TOKEN (or GH_TOKEN / REPO_SYNC_TOKEN) in Settings > Secrets to enable auto-upload.',
     });
   }
   const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
