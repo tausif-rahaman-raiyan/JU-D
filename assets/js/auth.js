@@ -412,58 +412,37 @@ function promptGpa(required) {
 function renderGpaSummary() {
   const bar = $("gpaSummaryBar");
   const editBtn = $("editGpaBtn");
+  // Keep GPA actions inside the GPA summary card rather than in the page heading.
+  if (editBtn) editBtn.hidden = true;
+
   if (currentIsAdmin && !hasValidGpa(currentProfile)) {
-    bar.hidden = true;
-    editBtn.hidden = false;
-    editBtn.textContent = "Set GPA (Optional)";
-    editBtn.onclick = () => promptGpa(false);
+    bar.hidden = false;
+    bar.replaceChildren(
+      el("div", {}, el("strong", { text: "GPA not set" }), el("p", { class: "text-xs muted mt-2", text: "You can optionally add SSC and HSC GPA details." })),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Update GPA", onClick: () => promptGpa(false) })
+    );
     return;
   }
 
   if (!hasValidGpa(currentProfile)) {
     bar.hidden = false;
     bar.replaceChildren(
-      el(
-        "div",
-        {},
-        el("strong", { text: "GPA required before your first exam" }),
-        el("p", { class: "text-xs muted mt-2", text: "Save your SSC and HSC GPA (worth 10 out of 100 total marks) to unlock exam attempts." })
-      ),
-      el("button", {
-        type: "button",
-        class: "btn btn-primary btn-sm",
-        text: "Save your GPA",
-        onClick: () => promptGpa(false),
-      })
+      el("div", {}, el("strong", { text: "GPA required before your first exam" }), el("p", { class: "text-xs muted mt-2", text: "Save your SSC and HSC GPA (worth 10 out of 100 total marks) to unlock exam attempts." })),
+      el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Update GPA", onClick: () => promptGpa(false) })
     );
-    editBtn.hidden = true;
     return;
   }
 
   const g = currentProfile.gpa;
-  const locked = false;
   bar.hidden = false;
   bar.replaceChildren(
-    el(
-      "div",
-      { class: "row-wrap", style: { gap: "20px" } },
+    el("div", { class: "row-wrap", style: { gap: "20px" } },
       el("div", {}, el("span", { class: "text-xs muted", text: "SSC GPA" }), el("div", { class: "mono font-semibold", text: g.ssc.toFixed(2) })),
       el("div", {}, el("span", { class: "text-xs muted", text: "HSC GPA" }), el("div", { class: "mono font-semibold", text: g.hsc.toFixed(2) })),
       el("div", {}, el("span", { class: "text-xs muted", text: "GPA Marks" }), el("div", { class: "mono font-semibold", text: `${g.gpaMarks.toFixed(2)} / 10` }))
     ),
-    el("span", {
-      class: locked ? "chip-static" : "chip-static chip-success",
-      text: "Editable anytime",
-    })
+    el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Update GPA", onClick: () => promptGpa(false) })
   );
-
-  if (true) {
-    editBtn.hidden = false;
-    editBtn.textContent = "Update GPA";
-    editBtn.onclick = () => promptGpa(false);
-  } else {
-    editBtn.hidden = true;
-  }
 }
 
 function renderSubjectChips() {
