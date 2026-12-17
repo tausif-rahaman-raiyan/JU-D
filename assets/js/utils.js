@@ -11,6 +11,7 @@ export const SUBJECTS = Object.freeze([
   "IQ",
   "Bengali",
   "English",
+  "Previous Year",
 ]);
 
 export const OPTION_KEYS = Object.freeze(["A", "B", "C", "D"]);
