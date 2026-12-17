@@ -811,14 +811,14 @@ async function handleSubmit(autoSubmitted = false) {
   }
 
   try {
-    await submitAttempt(state.examId, state.user.uid, payload);
+    await submitAttempt(state.examId, state.user.uid, payload, state.attempt.id);
   } catch (err) {
     let submittedOk = false;
     const inner = extractInnerError(err);
     let latest = null;
     if (inner.includes("Missing or insufficient permissions")) {
       try {
-        latest = await getAttempt(state.examId, state.user.uid);
+        latest = await getAttempt(state.examId, state.user.uid, state.attempt.id);
       } catch {
         latest = null;
       }
@@ -837,7 +837,7 @@ async function handleSubmit(autoSubmitted = false) {
             tabSwitchCount: serverTabs,
             autoSubmitted: true,
             lateSubmit: true,
-          });
+          }, state.attempt.id);
           payload.answers = serverAnswers;
           payload.tabSwitchCount = serverTabs;
           payload.autoSubmitted = true;
@@ -1208,7 +1208,7 @@ function showStartGate() {
         cacheClear("published_exams");
       }
       // If an attempt was already created in another tab, reload it seamlessly.
-      const existing = await getAttempt(state.examId, state.user.uid).catch(() => null);
+      const existing = await getAttempt(state.examId, state.user.uid, state.attempt?.id).catch(() => null);
       if (existing) {
         if (existing.status === "submitted") {
           location.replace(`./result.html?exam=${encodeURIComponent(state.examId)}`);
@@ -1317,11 +1317,6 @@ watchAuth({
         return;
       }
 
-      if (existingAttempt?.status === "submitted") {
-        location.replace(`./result.html?exam=${encodeURIComponent(examId)}`);
-        return;
-      }
-
       if (exam.status !== "published" && !isAdmin && !existingAttempt) {
         showError("Exam unavailable", "This exam is currently not published for students.");
         release();
@@ -1374,11 +1369,11 @@ watchAuth({
       state.qMap = new Map(questions.map((q) => [String(q.id), q]));
       cacheQuestionsLocally(examId, questions);
 
-      if (existingAttempt) {
+      if (existingAttempt?.status === "in_progress") {
         enterRunner(existingAttempt);
         release();
         // Sync server clock offset in the background; timer reads getClockOffset() on every tick.
-        syncServerClockOnResume(examId, user.uid);
+        syncServerClockOnResume(examId, user.uid, existingAttempt.id);
         return;
       }
 
