@@ -8,6 +8,7 @@ import {
   adminSaveVerifiedGrade,
   createLeaderboardEntryOnce,
   getAttempt,
+  listUserAttempts,
   getExam,
   getExamKeys,
   getExamLeaderboard,
@@ -19,6 +20,7 @@ import { performSignOut, watchAuth } from "./guard.js";
 import {
   createEmptyState,
   icon,
+  openModal,
   renderHeader,
   renderReviewSection,
   setButtonLoading,
@@ -261,7 +263,7 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
         if (isAdmin) {
           await adminSaveVerifiedGrade(examId, targetUid, { ...grade, verified: true }, lbPayload, attempt.id);
         } else {
-          await saveAttemptGradeOnce(examId, targetUid, grade);
+          await saveAttemptGradeOnce(examId, targetUid, grade, attempt.id);
           try {
             await createLeaderboardEntryOnce(examId, targetUid, lbPayload);
           } catch {
@@ -555,6 +557,7 @@ async function boot({ user, isAdmin }) {
   const params = new URLSearchParams(location.search);
   const examId = (params.get("exam") || "").trim();
   const requestedUid = (params.get("uid") || "").trim();
+  const requestedAttemptId = (params.get("attempt") || "").trim();
   const targetUid = requestedUid || user.uid;
   const viewingOther = targetUid !== user.uid;
   const homeHref = isAdmin ? "./index.html?view=student" : "./index.html";
@@ -580,7 +583,29 @@ async function boot({ user, isAdmin }) {
   renderResultLoadingCard(root);
 
   try {
-    const attempt = await getAttempt(examId, targetUid);
+    let attempt = requestedAttemptId ? await getAttempt(examId, targetUid, requestedAttemptId) : null;
+    if (!requestedAttemptId) {
+      const records = (await listUserAttempts(targetUid)).filter((item) => item.examId === examId && item.status === "submitted");
+      if (records.length > 1) {
+        const list = el("div", { class: "stack-3" }, ...records.map((record, index) => {
+          const date = formatDateTime(record.submittedAt || record.startedAt);
+          const score = typeof record.totalScoreMilli === "number"
+            ? `${formatMilli(record.totalScoreMilli, 2)} / ${formatMilli(record.maxTotalMilli || record.totalMarksMilli || 0, 2)}`
+            : "Grading pending";
+          return el("button", {
+            type: "button",
+            class: "btn btn-secondary row-between",
+            style: { width: "100%", justifyContent: "space-between", textAlign: "left", padding: "14px" },
+            onClick: () => location.replace("./result.html?exam=" + encodeURIComponent(examId) + (requestedUid ? "&uid=" + encodeURIComponent(targetUid) : "") + "&attempt=" + encodeURIComponent(record.id)),
+          }, el("span", {}, el("strong", { text: `Attempt ${records.length - index}` }), el("span", { class: "text-xs muted", text: date })), el("span", { class: "mono text-xs", text: score }));
+        }));
+        openModal({ title: "Choose an attempt", subtitle: `Found ${records.length} submitted records for this exam. Select which result to view.`, content: list, size: "lg" });
+        loadingCardRendered = false;
+        root.replaceChildren(el("div", { class: "card stack-2" }, el("h2", { text: "Select a result" }), el("p", { class: "muted text-sm", text: "Choose an attempt from the selection window to open its detailed result." })));
+        return;
+      }
+      attempt = records[0] || await getAttempt(examId, targetUid);
+    }
     loadingCardRendered = false;
     if (!attempt) {
       root.replaceChildren(
