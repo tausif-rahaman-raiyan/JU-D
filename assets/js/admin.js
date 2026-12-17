@@ -222,7 +222,9 @@ function mergeQuestionsWithKeys(rawList, keys, fallbackSubject) {
       },
       answer,
       explanation: typeof keyEntry?.explanation === "string" ? keyEntry.explanation : "",
-      image: sanitizeHttpUrl(q?.image) || "",
+      image: sanitizeHttpUrl(Array.isArray(q?.image) ? q.image[0] : q?.image) || "",
+      images: (Array.isArray(q?.image) ? q.image : Array.isArray(q?.images) ? q.images : []).map(sanitizeHttpUrl).filter(Boolean),
+      optionImages: Object.fromEntries(["A", "B", "C", "D"].map((key) => [key, (Array.isArray(q?.optionImages?.[key]) ? q.optionImages[key] : q?.optionImages?.[key] ? [q.optionImages[key]] : []).map(sanitizeHttpUrl).filter(Boolean)])),
       subject: typeof q?.subject === "string" && q.subject.trim() ? q.subject.trim() : fallbackSubject || SUBJECTS[0],
     };
   });
@@ -1302,7 +1304,9 @@ function renderEditor() {
         },
         answer: typeof item?.answer === "string" ? item.answer.trim().toUpperCase() : "A",
         explanation: typeof item?.explanation === "string" ? item.explanation : "",
-        image: typeof item?.image === "string" ? item.image : "",
+        image: sanitizeHttpUrl(Array.isArray(item?.image) ? item.image[0] : item?.image) || "",
+        images: (Array.isArray(item?.image) ? item.image : Array.isArray(item?.images) ? item.images : []).map(sanitizeHttpUrl).filter(Boolean),
+        optionImages: Object.fromEntries(["A", "B", "C", "D"].map((key) => [key, (Array.isArray(item?.optionImages?.[key]) ? item.optionImages[key] : item?.optionImages?.[key] ? [item.optionImages[key]] : []).map(sanitizeHttpUrl).filter(Boolean)])),
         subject: typeof item?.subject === "string" && item.subject.trim() ? item.subject.trim() : ed.subject,
       }));
       ed.manualPage = 1;
