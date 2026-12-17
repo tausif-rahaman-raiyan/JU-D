@@ -143,7 +143,10 @@ export function validateQuestions(input, opts = {}) {
     // Backward compatible: image may be null/string (legacy) or an array of image URLs (new extractor format).
     let image = null;
     let images = [];
-    const rawImages = Array.isArray(raw.image) ? raw.image : raw.image ? [raw.image] : [];
+    const rawImages = [
+      ...(Array.isArray(raw.image) ? raw.image : raw.image ? [raw.image] : []),
+      ...(Array.isArray(raw.images) ? raw.images : raw.images ? [raw.images] : []),
+    ];
     for (const candidate of rawImages) {
       if (typeof candidate !== "string") {
         rowErrors.push(`Question #${num}: every "image" entry must be a URL string.`);
