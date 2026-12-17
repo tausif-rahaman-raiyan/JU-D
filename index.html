@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#4f46e5">
+  <title>Online Exam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient"></div>
+  <header class="site-header">
+    <a class="brand" href="./"><span class="brand-mark">E</span><span id="brandTitle">Exam Portal</span></a>
+    <div class="header-actions"><span class="secure-label"><span class="live-dot"></span> Secure exam session</span><button id="themeToggle" class="icon-btn" aria-label="Toggle dark mode">☾</button></div>
+  </header>
+  <main class="shell">
+    <section id="loadingView" class="panel center-panel"><div class="spinner"></div><p>Loading exam…</p></section>
+    <section id="startView" class="view hidden">
+      <div class="hero-copy"><span class="eyebrow">ONLINE ASSESSMENT</span><h1 id="examTitle">Model Test</h1><p class="muted">A focused assessment experience. Read each question carefully and manage your time.</p></div>
+      <div class="start-grid">
+        <div class="panel intro-panel"><h2>Before you begin</h2><p class="muted">Please review the exam conditions. Starting the exam confirms that you agree to follow them.</p>
+          <div class="rule-grid">
+            <div class="rule"><span class="rule-icon">▦</span><div><b id="ruleQuestions">80 Questions</b><small>Multiple choice · 4 options</small></div></div>
+            <div class="rule"><span class="rule-icon">◷</span><div><b id="ruleDuration">50 Minutes</b><small>Countdown starts immediately</small></div></div>
+            <div class="rule"><span class="rule-icon">1×</span><div><b>One attempt only</b><small>Submitted attempts cannot be restarted</small></div></div>
+            <div class="rule"><span class="rule-icon">−</span><div><b id="ruleNegative">Negative marking applies</b><small>Incorrect answers may reduce your score</small></div></div>
+          </div>
+          <div class="notice"><b>Important</b><span>Do not refresh, close the tab, or leave the exam page. Your progress is saved locally, but your attempt is registered by the exam server.</span></div>
+        </div>
+        <div class="panel form-panel"><div class="form-heading"><span class="eyebrow">CANDIDATE DETAILS</span><h2>Ready to start?</h2><p class="muted">Enter your details exactly as registered.</p></div>
+          <form id="candidateForm"><label for="studentName">Full name</label><input id="studentName" name="name" autocomplete="name" maxlength="100" required placeholder="Your full name"><label for="studentId">Student ID</label><input id="studentId" name="studentId" maxlength="60" required placeholder="e.g. 2026-001"><button class="primary-btn full-btn" type="submit">Start exam <span>→</span></button></form>
+          <p class="tiny muted">Your name and ID are used to identify your attempt. Do not share your student ID.</p><div id="startMessage" class="inline-message" role="status"></div>
+        </div>
+      </div>
+    </section>
+    <section id="examView" class="view hidden">
+      <div class="exam-topbar"><div class="exam-heading"><span class="eyebrow">IN PROGRESS</span><b id="topExamTitle">Model Test</b></div><div class="timer-wrap"><span class="timer-caption">TIME LEFT</span><strong id="timer" class="timer">50:00</strong></div><div class="progress-wrap"><div class="progress-label"><span>Progress</span><b id="progressText">0/5 answered</b></div><div class="progress-track"><span id="progressBar"></span></div></div></div>
+      <div class="exam-layout">
+        <section class="panel question-panel"><div class="question-meta"><span id="questionNumber" class="question-number">QUESTION 01</span><span id="questionSubject" class="subject-chip">General</span></div><div class="question-body" id="questionText" tabindex="-1"></div><div id="optionsList" class="options-list"></div>
+          <div class="question-actions"><button id="previousBtn" class="secondary-btn">← Previous</button><div class="action-middle"><button id="clearBtn" class="text-btn">Clear answer</button><button id="reviewBtn" class="review-btn">☆ Mark for review</button></div><button id="nextBtn" class="primary-btn">Next →</button></div>
+        </section>
+        <aside class="panel palette-panel" id="palettePanel"><div class="palette-heading"><div><h3>Question palette</h3><p class="muted tiny">Jump to any question</p></div><span id="paletteCount" class="count-pill">5 total</span></div>
+          <div class="palette-legend"><span><i class="legend-dot answered"></i>Answered</span><span><i class="legend-dot visited"></i>Visited</span><span><i class="legend-dot marked"></i>Review</span><span><i class="legend-dot"></i>Not visited</span></div>
+          <div id="questionPalette" class="palette-grid"></div><button id="submitBtn" class="danger-btn full-btn">Submit exam</button><p class="tiny muted center-text">Your answers are saved on this device while you work.</p>
+        </aside>
+      </div>
+      <button id="mobilePaletteBtn" class="mobile-palette-btn">Question palette <span>▴</span></button>
+    </section>
+    <section id="resultView" class="view hidden">
+      <div class="result-header"><span class="eyebrow">EXAM COMPLETED</span><h1>Your result</h1><p class="muted" id="resultSubtitle">Attempt summary</p></div><div id="saveStatus" class="save-status"></div>
+      <div class="result-grid"><div class="panel score-panel"><div class="score-ring" id="scoreRing"><div><strong id="scoreValue">0</strong><small id="scoreOutOf">/ 5</small></div></div><div><span class="eyebrow">FINAL SCORE</span><h2 id="scorePercent">0%</h2><p class="muted tiny" id="scoreLabel">Keep learning and improving.</p></div></div>
+        <div class="panel stat-panel"><div class="stat"><span class="stat-dot green"></span><div><b id="correctCount">0</b><small>Correct</small></div></div><div class="stat"><span class="stat-dot red"></span><div><b id="wrongCount">0</b><small>Wrong</small></div></div><div class="stat"><span class="stat-dot gray"></span><div><b id="skippedCount">0</b><small>Skipped</small></div></div><div class="stat"><span class="stat-dot blue"></span><div><b id="timeTaken">00:00</b><small>Time taken</small></div></div></div>
+      </div>
+      <div class="review-heading"><div><h2>Answer review</h2><p class="muted">Review every question and its explanation.</p></div><div class="filter-tabs" id="reviewFilters"><button class="active" data-filter="all">All</button><button data-filter="correct">Correct</button><button data-filter="wrong">Wrong</button><button data-filter="skipped">Skipped</button></div></div>
+      <div id="reviewList" class="review-list"></div><div class="result-actions"><button id="downloadResultBtn" class="secondary-btn">↓ Download result JSON</button><button id="returnLockedBtn" class="primary-btn">Finish</button></div>
+    </section>
+    <section id="lockedView" class="view hidden"><div class="panel locked-panel"><div class="locked-icon">✓</div><span class="eyebrow">ATTEMPT LOCKED</span><h1>You have already submitted this exam.</h1><p class="muted">This student ID has an existing attempt. A second attempt is not permitted.</p><button id="viewOwnResultBtn" class="primary-btn">View my result</button><p class="tiny muted">If you believe this is an error, contact your exam administrator.</p></div></section>
+  </main>
+  <div id="startModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="startModalTitle"><div class="modal-card"><div class="modal-icon">!</div><h2 id="startModalTitle">Start your exam?</h2><p id="startModalText" class="muted">Your timer will begin as soon as you continue.</p><div class="modal-actions"><button class="secondary-btn" data-close="startModal">Go back</button><button id="confirmStartBtn" class="primary-btn">Yes, start</button></div></div></div>
+  <div id="submitModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle"><div class="modal-card"><div class="modal-icon warning">?</div><h2 id="submitModalTitle">Submit your exam?</h2><p class="muted">You cannot change your answers after submission.</p><div class="submit-summary"><div><b id="modalAnswered">0</b><small>Answered</small></div><div><b id="modalUnanswered">0</b><small>Unanswered</small></div><div><b id="modalMarked">0</b><small>Marked</small></div></div><div class="modal-actions"><button class="secondary-btn" data-close="submitModal">Continue exam</button><button id="confirmSubmitBtn" class="danger-btn">Submit now</button></div></div></div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="config.js"></script><script src="script.js"></script>
+</body></html>
