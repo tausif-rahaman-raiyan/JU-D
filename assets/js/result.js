@@ -630,9 +630,14 @@ async function boot({ user, isAdmin }) {
   try {
     let attempt = requestedAttemptId ? await getAttempt(examId, targetUid, requestedAttemptId) : null;
     if (!requestedAttemptId) {
-      const records = (await listUserAttempts(targetUid)).filter((item) => item.examId === examId && item.status === "submitted");
+      const allExamAttempts = (await listUserAttempts(targetUid)).filter((item) => item.examId === examId);
+      const records = allExamAttempts.filter((item) => item.status === "submitted");
+      const attemptNumberFor = (record) => {
+        const index = allExamAttempts.findIndex((item) => item.id === record.id);
+        return index >= 0 ? allExamAttempts.length - index : 1;
+      };
       if (records.length > 1) {
-        const list = el("div", { class: "stack-2 attempt-choice-list" }, ...records.map((record, index) => {
+        const list = el("div", { class: "stack-2 attempt-choice-list" }, ...records.map((record) => {
           const date = formatAttemptDateTime(record.submittedAt || record.startedAt);
           const score = typeof record.totalScoreMilli === "number"
             ? `${formatMilli(record.totalScoreMilli, 2)} / ${formatMilli(record.maxTotalMilli || record.totalMarksMilli || 0, 2)}`
@@ -644,7 +649,7 @@ async function boot({ user, isAdmin }) {
             onClick: () => location.replace("./result.html?exam=" + encodeURIComponent(examId) + (requestedUid ? "&uid=" + encodeURIComponent(targetUid) : "") + "&attempt=" + encodeURIComponent(record.id)),
           },
             el("span", { class: "attempt-choice-label", style: { display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: "18px", rowGap: "6px", minWidth: "0" } },
-              el("strong", { text: `Attempt ${records.length - index}` }),
+              el("strong", { text: `Attempt ${attemptNumberFor(record)}` }),
               el("span", { class: "text-xs muted attempt-choice-date", style: { display: "inline-block", marginInlineStart: "14px" }, text: date })
             ),
             el("span", { class: "mono text-xs", style: { whiteSpace: "nowrap" }, text: score })
