@@ -575,7 +575,8 @@ service cloud.firestore {
           isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptSubmit()
         ) || (
           'uid' in existing() && 'status' in existing() &&
-          isOwner(existing().uid) &&
+          isSignedIn() &&
+          request.auth.uid == existing().uid &&
           existing().status == 'submitted' &&
           !('gradedAt' in existing()) &&
           isValidGradeWrite(true)
