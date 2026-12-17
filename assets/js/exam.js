@@ -196,43 +196,23 @@ async function performSave() {
   const snapshotTime = { ...state.timeSpent };
   const snapshotTabs = state.tabSwitchCount;
 
-  setSaveStatus("saving", "Saving...");
+  setSaveStatus("saving", "Saving on this device...");
   try {
-    await saveAttemptProgress(state.examId, state.user.uid, {
+    localStorage.setItem(`jud_draft_${state.attempt.id}`, JSON.stringify({
       answers: snapshotAnswers,
       marked: snapshotMarked,
       timeSpentPerQuestion: snapshotTime,
       tabSwitchCount: snapshotTabs,
-    });
+      savedAt: Date.now(),
+    }));
     state.lastSavedAnswers = snapshotAnswers;
     state.saveRetries = 0;
-    if (!state.dirty) {
-      setSaveStatus("saved", "Saved");
-    }
+    if (!state.dirty) setSaveStatus("saved", "Saved on this device");
     hideSubmitBanner();
-  } catch (err) {
-    const inner = extractInnerError(err);
-    const permanent =
-      inner.includes("Missing or insufficient permissions") || inner.includes("Quota exceeded");
-    if (permanent) {
-      state.saveBlocked = true;
-      setSaveStatus("error", "Save paused");
-      showSubmitBanner(formatError(err), false);
-      return;
-    }
+  } catch {
     state.dirty = true;
-    state.saveRetries += 1;
-    if (state.saveRetries > 5) {
-      setSaveStatus("offline", "Sync paused");
-      showSubmitBanner(
-        "Answers could not sync after several retries. Your selections stay in this tab — check your connection and retry.",
-        true
-      );
-      return;
-    }
-    setSaveStatus("offline", navigator.onLine ? "Retrying..." : "Offline — will retry");
-    const delay = Math.min(15000, 2000 * state.saveRetries);
-    state.retryTimer = setTimeout(() => performSave(), delay);
+    setSaveStatus("error", "Local save unavailable");
+    showSubmitBanner("This browser could not save your draft locally. Keep this tab open until you submit.", false);
   }
 }
 
@@ -885,6 +865,7 @@ async function handleSubmit(autoSubmitted = false) {
   }
 
   cleanupSession();
+  try { localStorage.removeItem(`jud_draft_${state.attempt.id}`); } catch { /* ignore */ }
 
   // Attempt immediate grading; if anything fails (e.g. offline), result.html completes it.
   try {
@@ -1094,12 +1075,16 @@ function enterRunner(attempt) {
     ? attempt.order.map(String)
     : state.questions.map((q) => String(q.id));
   state.optionMap = attempt.optionMap && typeof attempt.optionMap === "object" ? attempt.optionMap : {};
-  state.answers = { ...(attempt.answers || {}) };
-  state.lastSavedAnswers = { ...(attempt.answers || {}) };
-  state.marked = new Set(Array.isArray(attempt.marked) ? attempt.marked.map(String) : []);
+  let localDraft = null;
+  try {
+    localDraft = JSON.parse(localStorage.getItem(`jud_draft_${attempt.id}`) || "null");
+  } catch { localDraft = null; }
+  state.answers = { ...(attempt.answers || {}), ...(localDraft?.answers || {}) };
+  state.lastSavedAnswers = { ...(attempt.answers || {}), ...(localDraft?.answers || {}) };
+  state.marked = new Set([...(Array.isArray(attempt.marked) ? attempt.marked.map(String) : []), ...(Array.isArray(localDraft?.marked) ? localDraft.marked.map(String) : [])]);
   state.visited = new Set(Object.keys(state.answers));
-  state.timeSpent = { ...(attempt.timeSpentPerQuestion || {}) };
-  state.tabSwitchCount = Number(attempt.tabSwitchCount || 0);
+  state.timeSpent = { ...(attempt.timeSpentPerQuestion || {}), ...(localDraft?.timeSpentPerQuestion || {}) };
+  state.tabSwitchCount = Math.max(Number(attempt.tabSwitchCount || 0), Number(localDraft?.tabSwitchCount || 0));
   state.currentIndex = 0;
   state.paperFilter = "all";
   state.dirty = false;
