@@ -62,6 +62,21 @@ function renderAttemptsList(listEl, attempts, { uid, isAdmin, fetchRanks }) {
 
   /** @type {Map<string, HTMLElement[]>} */
   const rankNodesByExam = new Map();
+  const attemptsByExam = new Map();
+  for (const item of attempts) {
+    const group = attemptsByExam.get(item.examId) || [];
+    group.push(item);
+    attemptsByExam.set(item.examId, group);
+  }
+  const attemptNumberById = new Map();
+  for (const group of attemptsByExam.values()) {
+    group.sort((a, b) => {
+      const aTime = Number(a.startedAt?.toMillis?.() ?? a.startedAt ?? 0);
+      const bTime = Number(b.startedAt?.toMillis?.() ?? b.startedAt ?? 0);
+      return aTime - bTime;
+    });
+    group.forEach((item, index) => attemptNumberById.set(item.id, index + 1));
+  }
 
   const cards = attempts.map((att) => {
     const isInProgress = att.status === "in_progress";
@@ -70,6 +85,7 @@ function renderAttemptsList(listEl, attempts, { uid, isAdmin, fetchRanks }) {
     if (att.examSubject) {
       chips.push(el("span", { class: "chip-static chip-primary", text: att.examSubject }));
     }
+    chips.push(el("span", { class: "chip-static", text: `Attempt ${attemptNumberById.get(att.id) || 1}` }));
     if (isInProgress) {
       chips.push(el("span", { class: "chip-static chip-warning", text: "In progress" }));
     } else if (att.scoreMismatch) {
@@ -119,7 +135,7 @@ function renderAttemptsList(listEl, attempts, { uid, isAdmin, fetchRanks }) {
           text: "Resume exam",
         })
       : el("a", {
-          href: `./result.html?exam=${encodeURIComponent(att.examId)}`,
+          href: `./result.html?exam=${encodeURIComponent(att.examId)}&attempt=${encodeURIComponent(att.id)}`,
           class: isGraded ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm",
           text: isGraded ? "View result" : "Finish & view",
         });
