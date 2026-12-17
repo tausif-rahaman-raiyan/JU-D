@@ -3,7 +3,7 @@
  * Supports per-exam rankings and aggregated overall rankings across published exams.
  * Order: total score desc -> time taken asc -> submittedAt asc.
  */
-import { getExamLeaderboard, listPublishedExams } from "./db.js?v=20261217-best-attempts";
+import { getExamLeaderboard, listPublishedExams } from "./db.js?v=20261217-best-attempts-v2";
 import { performSignOut, watchAuth } from "./guard.js";
 import { cacheClear, sessionCacheGet } from "./state.js";
 import {
