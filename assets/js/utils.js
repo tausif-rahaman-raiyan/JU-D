@@ -147,7 +147,7 @@ export function getExamMarks(exam) {
     : toMilli(exam?.marksPerQuestion ?? 1.125);
   const negativeMarkingMilli = Number.isInteger(exam?.negativeMarkingMilli)
     ? exam.negativeMarkingMilli
-    : toMilli(exam?.negativeMarking ?? 0.25);
+    : toMilli(exam?.negativeMarking ?? 0.20);
   const totalMarksMilli = Number.isInteger(exam?.totalMarksMilli)
     ? exam.totalMarksMilli
     : totalQuestions * marksPerQuestionMilli;
