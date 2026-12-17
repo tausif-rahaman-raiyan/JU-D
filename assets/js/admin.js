@@ -2119,7 +2119,7 @@ function renderAttempts() {
             if (mismatch) mismatchCount += 1;
             const gradePayload = { ...fresh, verified: true, scoreMismatch: mismatch };
             const lbPayload = buildLeaderboardPayload(att, gradePayload, photoMap.get(att.uid) || null);
-            await adminSaveVerifiedGrade(att.examId, att.uid, gradePayload, lbPayload);
+            await adminSaveVerifiedGrade(att.examId, att.uid, gradePayload, lbPayload, att.id);
             Object.assign(att, gradePayload, { gradedAt: new Date() });
             verifiedCount += 1;
           }
