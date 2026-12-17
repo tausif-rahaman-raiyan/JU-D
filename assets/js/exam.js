@@ -41,6 +41,7 @@ import {
 } from "./ui.js";
 import {
   $,
+  appendRichContent,
   LIMITS,
   debounce,
   el,
@@ -552,10 +553,10 @@ function renderAllQuestions() {
     );
 
     const qTextEl = el("div", {
-      class: "question-text",
+      class: "question-text rich-content",
       id: qTextId,
-      text: q ? q.question : "This question is no longer available in the bank.",
     });
+    appendRichContent(qTextEl, q ? q.question : "This question is no longer available in the bank.");
 
     let imgWrap = null;
     const safeImg = sanitizeHttpUrl(q?.image);
@@ -601,7 +602,7 @@ function renderAllQuestions() {
           onClick: () => selectOptionFor(idx, canonicalKey),
         },
         el("span", { class: "option-badge", "aria-hidden": "true", text: displayLetter }),
-        el("span", { class: "option-text", text: optText })
+        appendRichContent(el("span", { class: "option-text rich-content" }), optText, { imageClass: "option-rich-image" })
       );
 
       const strikeBtn = el(
