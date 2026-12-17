@@ -1,1 +1,200 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exam</title><link rel="stylesheet" href="./assets/css/app.css"></head><body><header><a href="./">JU-D</a><b id="examTitle"></b><strong id="timer">--:--</strong></header><main class="exam"><section class="card"><p id="counter"></p><h2 id="question"></h2><div id="options" class="stack"></div><div class="row"><button id="prev">Previous</button><button id="clear">Clear</button><button id="mark">Mark</button><button id="next" class="primary">Save & Next</button><button id="submit" class="danger">Submit</button></div><p id="saveState"></p></section><aside class="card"><h3>Question palette</h3><div id="palette" class="palette"></div></aside></main><script type="module" src="./assets/js/portal.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-auth-loading="true">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exam — JU-D Exam Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="./assets/css/tokens.css">
+  <link rel="stylesheet" href="./assets/css/base.css">
+  <link rel="stylesheet" href="./assets/css/components.css">
+  <link rel="stylesheet" href="./assets/css/exam.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('jud_theme');
+        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+        var fs = localStorage.getItem('jud_font_scale');
+        if (fs === '0.9' || fs === '1' || fs === '1.15') {
+          document.documentElement.style.setProperty('--exam-font-scale', fs);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Skip to question</a>
+
+  <div class="auth-gate-loader" role="status" aria-live="polite">
+    <div class="auth-gate-inner">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>Preparing exam room...</span>
+    </div>
+  </div>
+
+  <!-- Error / Unavailable state -->
+  <div id="examErrorShell" class="app-shell" hidden>
+    <header id="errorHeader" class="site-header"></header>
+    <main class="container page-main">
+      <div class="card exam-start-card stack-4">
+        <h1 id="examErrorTitle">Exam unavailable</h1>
+        <p id="examErrorMsg" class="muted"></p>
+        <div class="row-wrap">
+          <a href="./index.html" class="btn btn-primary">Back to exams</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Pre-start Confirmation Gate -->
+  <div id="examStartShell" class="app-shell" hidden>
+    <header id="startHeader" class="site-header"></header>
+    <main class="container page-main">
+      <article class="card exam-start-card">
+        <div class="row-between">
+          <span class="chip-static chip-primary" id="startSubject"></span>
+          <span class="text-xs muted" id="startWindow"></span>
+        </div>
+        <h1 class="mt-3" id="startTitle"></h1>
+        <p class="muted mt-2" id="startDesc"></p>
+
+        <div class="exam-specs">
+          <div class="exam-spec">
+            <strong id="startQuestions">0</strong>
+            <span>Questions</span>
+          </div>
+          <div class="exam-spec">
+            <strong id="startMarks">0</strong>
+            <span>Exam Marks</span>
+          </div>
+          <div class="exam-spec">
+            <strong id="startDuration">0 min</strong>
+            <span>Duration</span>
+          </div>
+        </div>
+
+        <div class="banner banner-warning">
+          <span><strong>One attempt only.</strong> The timer starts immediately and cannot be paused. Closing the browser does not stop the clock.</span>
+        </div>
+
+        <div class="mt-4">
+          <h2 class="text-sm font-semibold">Instructions</h2>
+          <ul id="startInstructions" class="instructions-list"></ul>
+        </div>
+
+        <div class="row-wrap mt-6" style="justify-content:space-between;">
+          <a href="./index.html" class="btn btn-secondary">Cancel</a>
+          <button type="button" class="btn btn-primary" id="confirmStartBtn">
+            <span class="btn-label">Start Exam Now</span>
+          </button>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <!-- Active Exam Runner -->
+  <div id="examRunnerShell" class="app-shell" hidden>
+    <header class="exam-header">
+      <div class="container exam-header-inner">
+        <div class="exam-header-left">
+          <a href="./index.html" class="brand" id="examBackLink" title="Return to home">
+            <span class="brand-mark" aria-hidden="true">JD</span>
+          </a>
+          <span class="exam-header-title" id="examTitle"></span>
+          <span class="text-xs muted tnum exam-answered-desktop" id="answeredCount">Answered 0/0</span>
+        </div>
+
+        <div class="exam-header-right">
+          <span class="save-status" id="saveStatus" data-state="saved" role="status"></span>
+
+          <div class="font-controls" role="group" aria-label="Question font size">
+            <button type="button" data-font-scale="0.9" aria-pressed="false" aria-label="Smaller text">A-</button>
+            <button type="button" data-font-scale="1" aria-pressed="true" aria-label="Default text">A</button>
+            <button type="button" data-font-scale="1.15" aria-pressed="false" aria-label="Larger text">A+</button>
+          </div>
+
+          <div class="exam-timer" id="examTimer" data-level="ok" aria-label="Time remaining">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span id="timerDisplay">--:--</span>
+          </div>
+
+          <button type="button" class="btn btn-secondary btn-icon-sm mobile-palette-btn" id="openPaletteBtn" aria-label="Open question palette">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+          </button>
+
+          <button type="button" class="btn btn-danger btn-sm" id="headerSubmitBtn">
+            <span class="btn-label">Submit</span>
+          </button>
+        </div>
+      </div>
+      <div class="exam-progress-strip" aria-hidden="true">
+        <div id="examProgressFill"></div>
+      </div>
+      <div id="timerAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    </header>
+
+    <main id="mainContent" class="container exam-layout">
+      <section class="question-stage" aria-label="Current question">
+        <div id="submitErrorBanner" class="banner banner-danger" hidden></div>
+
+        <article class="question-card" id="questionCard">
+          <div class="question-meta">
+            <span class="question-number tnum" id="questionCounter">Question 1 / 1</span>
+            <div class="row" style="gap:8px;">
+              <span class="chip-static chip-review" id="markedChip" hidden>Marked for review</span>
+              <span class="chip-static" id="questionSubjectChip"></span>
+            </div>
+          </div>
+
+          <div class="question-text" id="questionText"></div>
+          <div id="questionImageWrap" class="question-image-wrap" hidden></div>
+
+          <div class="options-list" id="optionsList" role="radiogroup" aria-labelledby="questionText"></div>
+        </article>
+
+        <div class="exam-actions-bar">
+          <div class="row" style="gap:8px;">
+            <button type="button" class="btn btn-secondary" id="prevBtn">Previous</button>
+            <button type="button" class="btn btn-ghost" id="clearBtn">Clear</button>
+            <button type="button" class="btn btn-secondary" id="markBtn">Mark</button>
+          </div>
+          <div class="row" style="gap:8px;">
+            <button type="button" class="btn btn-secondary" id="nextBtn">Next</button>
+            <button type="button" class="btn btn-primary" id="saveNextBtn">Save &amp; Next</button>
+          </div>
+        </div>
+
+        <div class="shortcut-hint" aria-label="Keyboard shortcuts">
+          <span><kbd>A</kbd>-<kbd>D</kbd> or <kbd>1</kbd>-<kbd>4</kbd> select</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> navigate</span>
+          <span><kbd>M</kbd> mark</span>
+          <span><kbd>C</kbd> clear</span>
+          <span><kbd>Enter</kbd> next</span>
+        </div>
+      </section>
+
+      <div id="paletteScrim" class="palette-scrim" aria-hidden="true"></div>
+      <aside class="palette-sidebar" id="paletteSidebar" aria-label="Question palette">
+        <div class="row-between">
+          <div>
+            <h3>Question Palette</h3>
+            <p class="text-xs muted tnum" id="paletteSummary">0 answered</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-icon-sm palette-close-btn" id="closePaletteBtn" aria-label="Close question palette">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="paletteGrid" class="palette-grid"></div>
+        <div id="paletteLegend" class="palette-legend"></div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="./assets/js/exam.js"></script>
+</body>
+</html>

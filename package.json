@@ -1,0 +1,20 @@
+{
+  "name": "ju-d-exam-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "JU-D Exam Portal served with Express for AI Studio",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && bash -lc 'for f in assets/js/*.js; do node --input-type=module --check < \"$f\" || exit 1; done'",
+    "lint": "npm run build && npx eslint firestore.rules"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0"
+  }
+}

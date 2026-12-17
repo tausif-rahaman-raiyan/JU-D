@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user academic and login profile. Contains PII (email) and is readable only by the owner or the verified admin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the student or admin."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Verified email address matching the auth token."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "admin"],
+          "description": "Display-only role derived at signup; security rules enforce admin strictly from token email."
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 500,
+          "pattern": "^https?://.*",
+          "description": "Optional profile photo URL."
+        },
+        "gpa": {
+          "type": "object",
+          "description": "Structured SSC/HSC GPA map { ssc, hsc, gpaMarks, gpaMarksMilli, savedAt }. Locked once attemptsStarted becomes true; editable anytime by admin."
+        },
+        "attemptsStarted": {
+          "type": "boolean",
+          "description": "Whether the user has started at least one exam attempt (locks GPA once true)."
+        },
+        "lastExamId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the most recently started exam, updated atomically with attempt creation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent login."
+        }
+      },
+      "required": ["name", "email", "role", "attemptsStarted", "createdAt", "lastLoginAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Exam metadata managed by admin. Marks are stored in integer milli-marks (1.125 = 1125) alongside decimal mirrors for readability.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Exam title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional syllabus note or description."
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Botany", "Zoology", "Chem 1st", "Chem 2nd", "IQ", "Bengali", "English"],
+          "description": "Primary JU-D exam subject."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Exam duration in minutes (1 to 600, default 50)."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total number of questions (1 to 500, default preset 80)."
+        },
+        "marksPerQuestionMilli": {
+          "type": "integer",
+          "description": "Marks per correct answer in integer milli-marks (default 1125 = 1.125)."
+        },
+        "marksPerQuestion": {
+          "type": "number",
+          "description": "Decimal display mirror of marksPerQuestionMilli."
+        },
+        "negativeMarkingMilli": {
+          "type": "integer",
+          "description": "Penalty per wrong answer in integer milli-marks (default 250 = 0.25)."
+        },
+        "negativeMarking": {
+          "type": "number",
+          "description": "Decimal display mirror of negativeMarkingMilli."
+        },
+        "totalMarksMilli": {
+          "type": "integer",
+          "description": "Exact totalQuestions * marksPerQuestionMilli (default preset 90000 = 90)."
+        },
+        "totalMarks": {
+          "type": "number",
+          "description": "Decimal display mirror of totalMarksMilli."
+        },
+        "shuffleQuestions": {
+          "type": "boolean",
+          "description": "Whether question order is deterministically shuffled per attempt."
+        },
+        "shuffleOptions": {
+          "type": "boolean",
+          "description": "Whether options A-D are deterministically shuffled per attempt."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "archived"],
+          "description": "Publication lifecycle status."
+        },
+        "instructions": {
+          "type": "array",
+          "description": "Optional list of up to 20 instruction strings shown on the start gate."
+        },
+        "startAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional opening timestamp (or null)."
+        },
+        "endAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional closing timestamp (or null)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "title", "description", "subject", "durationMinutes", "totalQuestions",
+        "marksPerQuestionMilli", "marksPerQuestion", "negativeMarkingMilli",
+        "negativeMarking", "totalMarksMilli", "totalMarks", "shuffleQuestions",
+        "shuffleOptions", "status", "instructions", "startAt", "endAt",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Public question stem and options (without answer key) stored under an exam.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Question identifier matching the document ID."
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Question prompt text (Bangla or English)."
+        },
+        "options": {
+          "type": "object",
+          "description": "Map with exactly keys A, B, C, and D, each a non-empty string up to 1000 characters."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Per-question subject tag."
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 500,
+          "pattern": "^https?://.*",
+          "description": "Optional http(s) image URL (or null)."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Zero-based display order index (0 to 499)."
+        }
+      },
+      "required": ["id", "question", "options", "subject", "image", "order"]
+    },
+    "ExamKey": {
+      "title": "ExamKey",
+      "description": "Restricted answer key and explanation. Readable only by admin or verified students whose attempt for the exam is submitted.",
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"],
+          "description": "Correct canonical option key."
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Explanation shown during post-submission review."
+        }
+      },
+      "required": ["answer", "explanation"]
+    },
+    "Attempt": {
+      "title": "Attempt",
+      "description": "Single exam attempt per (examId, uid) keyed as examId_uid. Answers freeze on submission or after the 60s grace window; permanent questionsSnapshot preserves review even after exam edits/deletes.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Referenced exam ID." },
+        "examTitle": { "type": "string", "maxLength": 200, "description": "Exam title snapshot at start." },
+        "examSubject": { "type": "string", "maxLength": 80, "description": "Exam subject snapshot at start." },
+        "durationMinutes": { "type": "integer", "description": "Copied exam duration in minutes." },
+        "totalMarksMilli": { "type": "integer", "description": "Copied exam total marks in milli-marks." },
+        "marksPerQuestionMilli": { "type": "integer", "description": "Copied marks per question in milli-marks." },
+        "negativeMarkingMilli": { "type": "integer", "description": "Copied negative marking penalty in milli-marks." },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Owner user UID." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Display name snapshot at start." },
+        "email": { "type": "string", "format": "email", "maxLength": 254, "description": "Verified owner email for admin audit." },
+        "gpaSnapshot": { "type": "object", "description": "GPA snapshot { ssc, hsc, gpaMarks, gpaMarksMilli } copied atomically at start (null allowed only for admin)." },
+        "status": { "type": "string", "enum": ["in_progress", "submitted"], "description": "Lifecycle status; submitted is terminal." },
+        "shuffleSeed": { "type": "integer", "description": "Cryptographic 32-bit seed used for deterministic ordering." },
+        "order": { "type": "array", "description": "Ordered list of question IDs (1 to 500 strings)." },
+        "optionMap": { "type": "object", "description": "Map of qid -> displayed order of canonical keys A-D." },
+        "answers": { "type": "object", "description": "Map of qid -> selected canonical option key ('A'..'D')." },
+        "marked": { "type": "array", "description": "List of qids marked for review." },
+        "timeSpentPerQuestion": { "type": "object", "description": "Map of qid -> cumulative seconds spent." },
+        "tabSwitchCount": { "type": "integer", "description": "Monotonically increasing tab-switch count (0 to 10000)." },
+        "deviceInfo": { "type": "object", "description": "Bounded { ua, platform, screen } snapshot." },
+        "startedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when started." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last save/submit/grade." },
+        "submittedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when submitted." },
+        "timeTakenSeconds": { "type": "integer", "description": "Total elapsed exam seconds (0 to 86400)." },
+        "autoSubmitted": { "type": "boolean", "description": "Whether submitted automatically on expiry." },
+        "lateSubmit": { "type": "boolean", "description": "Whether finalized past the 60s grace window with frozen answers." },
+        "correct": { "type": "integer", "description": "Count of correct answers." },
+        "wrong": { "type": "integer", "description": "Count of wrong answers." },
+        "skipped": { "type": "integer", "description": "Count of skipped/unanswered questions." },
+        "rawExamMilli": { "type": "integer", "description": "Signed exam score before clamping negative totals to 0." },
+        "examMarksMilli": { "type": "integer", "description": "Clamped exam score in milli-marks (0 to totalMarksMilli)." },
+        "gpaMarksMilli": { "type": "integer", "description": "GPA marks in milli-marks (0 to 10000)." },
+        "totalScoreMilli": { "type": "integer", "description": "examMarksMilli + gpaMarksMilli." },
+        "maxTotalMilli": { "type": "integer", "description": "totalMarksMilli + 10000 (100000 = /100 for 90-mark exams)." },
+        "accuracy": { "type": "number", "description": "Accuracy percentage (0 to 100, 1 decimal)." },
+        "results": { "type": "object", "description": "Map of qid -> { correct: boolean }." },
+        "subjectBreakdown": { "type": "object", "description": "Map of subject -> { total, correct, wrong, skipped }." },
+        "questionsSnapshot": { "type": "array", "description": "Permanent list of reviewed question maps in displayed order." },
+        "verified": { "type": "boolean", "description": "False on student one-time grade; true after admin recalculation." },
+        "scoreMismatch": { "type": "boolean", "description": "True if admin recalculation disagreed with the provisional score." },
+        "gradedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when graded." }
+      },
+      "required": [
+        "examId", "examTitle", "examSubject", "durationMinutes", "totalMarksMilli",
+        "marksPerQuestionMilli", "negativeMarkingMilli", "uid", "name", "email",
+        "gpaSnapshot", "status", "shuffleSeed", "order", "optionMap", "answers",
+        "marked", "timeSpentPerQuestion", "tabSwitchCount", "deviceInfo",
+        "startedAt", "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public per-exam ranking row without email PII. Created once by the owner after grading (verified: false) and optionally verified by admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Student UID matching document ID." },
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Exam ID." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Display name." },
+        "photoURL": { "type": "string", "format": "uri", "maxLength": 500, "pattern": "^https?://.*", "description": "Optional avatar URL (or null)." },
+        "examMarksMilli": { "type": "integer", "description": "Exam score in milli-marks." },
+        "totalMarksMilli": { "type": "integer", "description": "Max exam marks in milli-marks." },
+        "gpaMarksMilli": { "type": "integer", "description": "GPA marks in milli-marks (0 to 10000)." },
+        "totalScoreMilli": { "type": "integer", "description": "examMarksMilli + gpaMarksMilli." },
+        "maxTotalMilli": { "type": "integer", "description": "totalMarksMilli + 10000." },
+        "correct": { "type": "integer", "description": "Correct count." },
+        "wrong": { "type": "integer", "description": "Wrong count." },
+        "skipped": { "type": "integer", "description": "Skipped count." },
+        "timeTakenSeconds": { "type": "integer", "description": "Elapsed seconds (0 to 86400)." },
+        "verified": { "type": "boolean", "description": "Whether verified by admin recalculation." },
+        "submittedAt": { "type": "string", "format": "date-time", "description": "Submission timestamp." },
+        "gradedAt": { "type": "string", "format": "date-time", "description": "Grading timestamp." }
+      },
+      "required": [
+        "uid", "examId", "name", "photoURL", "examMarksMilli", "totalMarksMilli",
+        "gpaMarksMilli", "totalScoreMilli", "maxTotalMilli", "correct", "wrong",
+        "skipped", "timeTakenSeconds", "verified", "submittedAt", "gradedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing email PII and GPA lock state."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Exam metadata documents."
+    },
+    "/exams/{examId}/questions/{qid}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Public exam question stems and options."
+    },
+    "/examKeys/{examId}/answers/{qid}": {
+      "schema": { "$ref": "#/entities/ExamKey" },
+      "description": "Restricted answer keys and explanations."
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/Attempt" },
+      "description": "Single student exam attempt per (examId, uid) keyed as examId_uid."
+    },
+    "/leaderboard/{examId}/entries/{uid}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Ranked leaderboard entries without email PII."
+    }
+  }
+}

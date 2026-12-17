@@ -1,0 +1,128 @@
+/* Calm Focus Design System Tokens */
+:root {
+  --bg: #F6F7FB;
+  --surface: #FFFFFF;
+  --surface-2: #F1F3F9;
+  --text: #0F172A;
+  --text-muted: #475569;
+  --text-subtle: #64748B;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  --primary: #4F46E5;
+  --primary-hover: #4338CA;
+  --primary-soft: #EEF2FF;
+  --primary-text: #3730A3;
+
+  --accent: #06B6D4;
+  --accent-soft: #ECFEFF;
+
+  --success: #10B981;
+  --success-soft: #ECFDF5;
+  --success-text: #065F46;
+
+  --danger: #EF4444;
+  --danger-soft: #FEF2F2;
+  --danger-text: #991B1B;
+
+  --warning: #F59E0B;
+  --warning-soft: #FFFBEB;
+  --warning-text: #92400E;
+
+  --review: #8B5CF6;
+  --review-soft: #F5F3FF;
+  --review-text: #5B21B6;
+
+  --hero-gradient: linear-gradient(135deg, #4F46E5 0%, #7C3AED 55%, #06B6D4 100%);
+  --header-bg: rgba(255, 255, 255, 0.84);
+  --backdrop: rgba(15, 23, 42, 0.52);
+
+  --gold: #D97706;
+  --silver: #64748B;
+  --bronze: #B45309;
+
+  --font-sans: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;    /* 12px */
+  --text-sm: 0.875rem;   /* 14px */
+  --text-base: 1rem;     /* 16px */
+  --text-lg: 1.125rem;   /* 18px */
+  --text-xl: 1.25rem;    /* 20px */
+  --text-2xl: 1.5rem;    /* 24px */
+  --text-3xl: 2rem;      /* 32px */
+  --text-4xl: 3rem;      /* 48px */
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.14);
+
+  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.35);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --header-h: 64px;
+  --container-max: 1200px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+
+  --exam-font-scale: 1;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0B1020;
+  --surface: #121A2F;
+  --surface-2: #1A2440;
+  --text: #E5E7EB;
+  --text-muted: #94A3B8;
+  --text-subtle: #94A3B8;
+  --border: #263150;
+  --border-strong: #334166;
+
+  --primary: #818CF8;
+  --primary-hover: #A5B4FC;
+  --primary-soft: rgba(129, 140, 248, 0.16);
+  --primary-text: #C7D2FE;
+
+  --accent: #22D3EE;
+  --accent-soft: rgba(34, 211, 238, 0.14);
+
+  --success: #10B981;
+  --success-soft: rgba(16, 185, 129, 0.16);
+  --success-text: #6EE7B7;
+
+  --danger: #EF4444;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --danger-text: #FCA5A5;
+
+  --warning: #F59E0B;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --warning-text: #FCD34D;
+
+  --review: #A78BFA;
+  --review-soft: rgba(139, 92, 246, 0.18);
+  --review-text: #DDD6FE;
+
+  --header-bg: rgba(18, 26, 47, 0.86);
+  --backdrop: rgba(2, 6, 23, 0.72);
+  --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.32);
+  --shadow-md: 0 8px 24px rgba(2, 6, 23, 0.42);
+  --shadow-lg: 0 20px 44px rgba(2, 6, 23, 0.6);
+  --focus-ring: 0 0 0 3px rgba(129, 140, 248, 0.45);
+  color-scheme: dark;
+}

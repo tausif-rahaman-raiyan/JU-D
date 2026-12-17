@@ -1,0 +1,57 @@
+@media print {
+  * {
+    background: transparent !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body {
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+
+  .site-header,
+  .no-print,
+  .toast-region,
+  .auth-gate-loader,
+  .skip-link,
+  .btn,
+  .chip-group,
+  .search-wrap {
+    display: none !important;
+  }
+
+  .container {
+    width: 100%;
+    max-width: none;
+  }
+
+  .page-main {
+    padding: 0;
+  }
+
+  .score-hero {
+    border: 1.5pt solid #111827 !important;
+    padding: 16pt;
+    page-break-inside: avoid;
+  }
+
+  .card,
+  .stat-tile,
+  .review-card {
+    border: 1pt solid #CBD5E1 !important;
+    page-break-inside: avoid;
+    margin-bottom: 10pt;
+  }
+
+  .review-option.is-correct {
+    border: 1.5pt solid #065F46 !important;
+    font-weight: 700;
+  }
+
+  .review-option.is-wrong {
+    border: 1pt dashed #991B1B !important;
+    text-decoration: line-through;
+  }
+}

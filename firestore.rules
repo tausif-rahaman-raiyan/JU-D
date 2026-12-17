@@ -1,26 +1,542 @@
 rules_version = '2';
+
+// JU-D Exam Portal — Cloud Firestore Security Rules (v2)
+// ============================================================================
+// Admin Identity:
+//   ONLY tausifrahamanraiyan6565@gmail.com with email_verified == true.
+//   Enforced strictly via request.auth.token.email — never a client role field.
+//
+// Core Security Guarantees:
+//   - Default deny on every unspecified path.
+//   - Verified email required for all authenticated reads/writes.
+//   - /users/{uid}: PII (email) visible only to owner or admin; role immutable;
+//     GPA locked once attemptsStarted becomes true (admin can always edit).
+//   - /exams/{examId} & /questions/{qid}: students may read only published exams
+//     (or exams for which they already hold an attempt).
+//   - /examKeys/{examId}/answers/{qid}: readable only by admin or by a verified
+//     student whose deterministic attempt doc (${examId}_${uid}) is submitted.
+//   - /attempts/{examId}_{uid}: one attempt per exam per student; GPA snapshot
+//     copied atomically via getAfter(); answers locked after submission or past
+//     the 60s grace window; one-time provisional grading write (verified: false).
+//   - /leaderboard/{examId}/entries/{uid}: no email PII; one-time create by
+//     owner matching their submitted attempt (verified: false); admin may verify
+//     or delete.
+// ============================================================================
+
 service cloud.firestore {
- match /databases/{database}/documents {
-  function signed(){return request.auth!=null;}
-  function verified(){return signed()&&request.auth.token.email_verified==true;}
-  function admin(){return verified()&&request.auth.token.email=='tausifrahamanraiyan6565@gmail.com';}
-  function attemptPath(e,uid){return /databases/$(database)/documents/attempts/$(e+'_'+uid);}
-  function published(e){return exists(/databases/$(database)/documents/exams/$(e))&&get(/databases/$(database)/documents/exams/$(e)).data.status=='published';}
-  match /users/{uid}{
-   allow read:if admin()||(verified()&&request.auth.uid==uid);
-   allow create:if admin()||(verified()&&request.auth.uid==uid&&request.resource.data.email==request.auth.token.email&&request.resource.data.attemptsStarted==false&&request.resource.data.keys().hasOnly(['name','email','photoURL','createdAt','lastLoginAt','gpa','attemptsStarted']));
-   allow update:if admin()||(verified()&&request.auth.uid==uid&&request.resource.data.email==request.auth.token.email&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email','name','photoURL','lastLoginAt','gpa','attemptsStarted','lastExamId'])&&(!request.resource.data.diff(resource.data).affectedKeys().hasAny(['gpa'])||(resource.data.attemptsStarted!=true&&request.resource.data.gpa is number&&request.resource.data.gpa>=0&&request.resource.data.gpa<=5))&&(!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attemptsStarted','lastExamId'])||(request.resource.data.attemptsStarted==false&&resource.data.attemptsStarted!=true)||(request.resource.data.attemptsStarted==true&&getAfter(attemptPath(request.resource.data.lastExamId,uid)).data.uid==uid&&getAfter(attemptPath(request.resource.data.lastExamId,uid)).data.gpaSnapshot==request.resource.data.gpa)));
-   allow delete:if false;
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string;
+    }
+
+    function isAdmin() {
+      return isVerified() &&
+        request.auth.token.email == 'tausifrahamanraiyan6565@gmail.com';
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidId(v) {
+      return v is string &&
+        v.size() >= 1 &&
+        v.size() <= 128 &&
+        v.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(v) {
+      return v is string &&
+        v.size() >= 3 &&
+        v.size() <= 254 &&
+        v.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidUrl(v) {
+      return v is string &&
+        v.size() >= 8 &&
+        v.size() <= 500 &&
+        v.matches('^https?://.*');
+    }
+
+    function isValidSubject(v) {
+      return v in ['Botany', 'Zoology', 'Chem 1st', 'Chem 2nd', 'IQ', 'Bengali', 'English'];
+    }
+
+    function isValidExamStatus(v) {
+      return v in ['draft', 'published', 'archived'];
+    }
+
+    function isValidGpaMath(g) {
+      return g.ssc is number && g.ssc >= 0 && g.ssc <= 5 &&
+        g.hsc is number && g.hsc >= 0 && g.hsc <= 5 &&
+        g.gpaMarks is number && g.gpaMarks >= 0 && g.gpaMarks <= 10 &&
+        g.gpaMarksMilli is int && g.gpaMarksMilli >= 0 && g.gpaMarksMilli <= 10000 &&
+        g.gpaMarksMilli % 10 == 0 &&
+        math.abs(g.gpaMarksMilli - (g.ssc * 750.0 + g.hsc * 1250.0)) <= 5.01 &&
+        math.abs(g.gpaMarks - (g.gpaMarksMilli / 1000.0)) < 0.001;
+    }
+
+    function isValidGpa(g) {
+      return g is map &&
+        g.keys().hasAll(['ssc', 'hsc', 'gpaMarks', 'gpaMarksMilli', 'savedAt']) &&
+        g.keys().hasOnly(['ssc', 'hsc', 'gpaMarks', 'gpaMarksMilli', 'savedAt']) &&
+        isValidGpaMath(g) &&
+        g.savedAt is timestamp;
+    }
+
+    function isValidGpaSnapshot(g) {
+      return g is map &&
+        g.keys().hasAll(['ssc', 'hsc', 'gpaMarks', 'gpaMarksMilli']) &&
+        g.keys().hasOnly(['ssc', 'hsc', 'gpaMarks', 'gpaMarksMilli']) &&
+        isValidGpaMath(g);
+    }
+
+    function isValidDeviceInfo(d) {
+      return d is map &&
+        d.keys().hasAll(['ua', 'platform', 'screen']) &&
+        d.keys().hasOnly(['ua', 'platform', 'screen']) &&
+        d.ua is string && d.ua.size() <= 240 &&
+        d.platform is string && d.platform.size() <= 60 &&
+        d.screen is string && d.screen.size() <= 40;
+    }
+
+    function isPublishedExam(examId) {
+      return exists(/databases/$(database)/documents/exams/$(examId)) &&
+        get(/databases/$(database)/documents/exams/$(examId)).data.status == 'published';
+    }
+
+    function hasAttempt(examId, uid) {
+      return exists(/databases/$(database)/documents/attempts/$(examId + '_' + uid));
+    }
+
+    function hasSubmittedAttempt(examId, uid) {
+      return hasAttempt(examId, uid) &&
+        get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data.status == 'submitted';
+    }
+
+    function isValidUserCreate(d) {
+      return d.keys().hasAll(['name', 'email', 'role', 'attemptsStarted', 'createdAt', 'lastLoginAt']) &&
+        d.keys().hasOnly(['name', 'email', 'role', 'photoURL', 'attemptsStarted', 'createdAt', 'lastLoginAt']) &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        isValidEmail(d.email) && d.email == request.auth.token.email &&
+        d.role == (isAdmin() ? 'admin' : 'student') &&
+        (!('photoURL' in d) || d.photoURL == null || isValidUrl(d.photoURL)) &&
+        d.attemptsStarted == false &&
+        d.createdAt == request.time &&
+        d.lastLoginAt == request.time;
+    }
+
+    function isValidUserLoginSync() {
+      let changed = incoming().diff(existing()).affectedKeys();
+      return changed.hasOnly(['lastLoginAt', 'photoURL', 'name']) &&
+        incoming().lastLoginAt == request.time &&
+        (!changed.hasAny(['photoURL']) || incoming().photoURL == null || isValidUrl(incoming().photoURL)) &&
+        (!changed.hasAny(['name']) || (
+          existing().attemptsStarted != true &&
+          incoming().name is string &&
+          incoming().name.size() >= 1 &&
+          incoming().name.size() <= 120
+        ));
+    }
+
+    function isValidExam(d, isCreate) {
+      return d.keys().hasAll([
+          'title', 'description', 'subject', 'durationMinutes', 'totalQuestions',
+          'marksPerQuestionMilli', 'marksPerQuestion', 'negativeMarkingMilli',
+          'negativeMarking', 'totalMarksMilli', 'totalMarks', 'shuffleQuestions',
+          'shuffleOptions', 'status', 'instructions', 'startAt', 'endAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'title', 'description', 'subject', 'durationMinutes', 'totalQuestions',
+          'marksPerQuestionMilli', 'marksPerQuestion', 'negativeMarkingMilli',
+          'negativeMarking', 'totalMarksMilli', 'totalMarks', 'shuffleQuestions',
+          'shuffleOptions', 'status', 'instructions', 'startAt', 'endAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 200 &&
+        d.description is string && d.description.size() <= 1000 &&
+        isValidSubject(d.subject) &&
+        d.durationMinutes is int && d.durationMinutes >= 1 && d.durationMinutes <= 600 &&
+        d.totalQuestions is int && d.totalQuestions >= 1 && d.totalQuestions <= 500 &&
+        d.marksPerQuestionMilli is int && d.marksPerQuestionMilli >= 1 && d.marksPerQuestionMilli <= 100000 &&
+        d.marksPerQuestion is number && d.marksPerQuestion > 0 && d.marksPerQuestion <= 100 &&
+        d.negativeMarkingMilli is int && d.negativeMarkingMilli >= 0 && d.negativeMarkingMilli <= 100000 &&
+        d.negativeMarking is number && d.negativeMarking >= 0 && d.negativeMarking <= 100 &&
+        d.totalMarksMilli is int && d.totalMarksMilli == d.totalQuestions * d.marksPerQuestionMilli &&
+        d.totalMarks is number && d.totalMarks > 0 && d.totalMarks <= 50000 &&
+        d.shuffleQuestions is bool &&
+        d.shuffleOptions is bool &&
+        isValidExamStatus(d.status) &&
+        d.instructions is list && d.instructions.size() <= 20 &&
+        (d.instructions.size() == 0 || d.instructions[0] is string) &&
+        (d.startAt == null || d.startAt is timestamp) &&
+        (d.endAt == null || d.endAt is timestamp) &&
+        d.updatedAt == request.time &&
+        (isCreate ? d.createdAt == request.time : d.createdAt == existing().createdAt);
+    }
+
+    function isValidQuestion(d, qid) {
+      return isValidId(qid) &&
+        d.keys().hasAll(['id', 'question', 'options', 'subject', 'image', 'order']) &&
+        d.keys().hasOnly(['id', 'question', 'options', 'subject', 'image', 'order']) &&
+        d.id == qid &&
+        d.question is string && d.question.size() >= 1 && d.question.size() <= 4000 &&
+        d.options is map &&
+        d.options.keys().hasAll(['A', 'B', 'C', 'D']) &&
+        d.options.keys().hasOnly(['A', 'B', 'C', 'D']) &&
+        d.options.A is string && d.options.A.size() >= 1 && d.options.A.size() <= 1000 &&
+        d.options.B is string && d.options.B.size() >= 1 && d.options.B.size() <= 1000 &&
+        d.options.C is string && d.options.C.size() >= 1 && d.options.C.size() <= 1000 &&
+        d.options.D is string && d.options.D.size() >= 1 && d.options.D.size() <= 1000 &&
+        d.subject is string && d.subject.size() >= 1 && d.subject.size() <= 80 &&
+        (d.image == null || isValidUrl(d.image)) &&
+        d.order is int && d.order >= 0 && d.order < 500;
+    }
+
+    function isValidExamKey(d) {
+      return d.keys().hasAll(['answer', 'explanation']) &&
+        d.keys().hasOnly(['answer', 'explanation']) &&
+        d.answer in ['A', 'B', 'C', 'D'] &&
+        d.explanation is string && d.explanation.size() <= 4000;
+    }
+
+    function isValidAttemptExamBinding(d) {
+      let exam = get(/databases/$(database)/documents/exams/$(d.examId)).data;
+      return exists(/databases/$(database)/documents/exams/$(d.examId)) &&
+        (isAdmin() || (
+          exam.status == 'published' &&
+          (exam.startAt == null || request.time >= exam.startAt) &&
+          (exam.endAt == null || request.time <= exam.endAt)
+        )) &&
+        d.durationMinutes == exam.durationMinutes &&
+        d.marksPerQuestionMilli == exam.marksPerQuestionMilli &&
+        d.negativeMarkingMilli == exam.negativeMarkingMilli &&
+        d.totalMarksMilli == exam.totalMarksMilli;
+    }
+
+    function isValidAttemptGpaBinding(d) {
+      let afterUser = getAfter(/databases/$(database)/documents/users/$(d.uid)).data;
+      return afterUser.attemptsStarted == true && (
+        (d.gpaSnapshot == null && isAdmin()) ||
+        (d.gpaSnapshot != null &&
+          isValidGpaSnapshot(d.gpaSnapshot) &&
+          'gpa' in afterUser &&
+          afterUser.gpa is map &&
+          d.gpaSnapshot.ssc == afterUser.gpa.ssc &&
+          d.gpaSnapshot.hsc == afterUser.gpa.hsc &&
+          d.gpaSnapshot.gpaMarks == afterUser.gpa.gpaMarks &&
+          d.gpaSnapshot.gpaMarksMilli == afterUser.gpa.gpaMarksMilli)
+      );
+    }
+
+    function isValidAttemptCreate(d, attemptId) {
+      return d.keys().hasAll([
+          'examId', 'examTitle', 'examSubject', 'durationMinutes', 'totalMarksMilli',
+          'marksPerQuestionMilli', 'negativeMarkingMilli', 'uid', 'name', 'email',
+          'gpaSnapshot', 'status', 'shuffleSeed', 'order', 'optionMap', 'answers',
+          'marked', 'timeSpentPerQuestion', 'tabSwitchCount', 'deviceInfo',
+          'startedAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'examId', 'examTitle', 'examSubject', 'durationMinutes', 'totalMarksMilli',
+          'marksPerQuestionMilli', 'negativeMarkingMilli', 'uid', 'name', 'email',
+          'gpaSnapshot', 'status', 'shuffleSeed', 'order', 'optionMap', 'answers',
+          'marked', 'timeSpentPerQuestion', 'tabSwitchCount', 'deviceInfo',
+          'startedAt', 'updatedAt'
+        ]) &&
+        isValidId(d.examId) &&
+        isValidId(d.uid) &&
+        attemptId == d.examId + '_' + d.uid &&
+        d.uid == request.auth.uid &&
+        d.examTitle is string && d.examTitle.size() <= 200 &&
+        d.examSubject is string && d.examSubject.size() <= 80 &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        d.email == request.auth.token.email &&
+        d.status == 'in_progress' &&
+        d.shuffleSeed is int && d.shuffleSeed >= 0 &&
+        d.order is list && d.order.size() >= 1 && d.order.size() <= 500 && d.order[0] is string &&
+        d.optionMap is map && d.optionMap.size() >= 1 && d.optionMap.size() <= 500 &&
+        d.answers is map && d.answers.size() == 0 &&
+        d.marked is list && d.marked.size() == 0 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() == 0 &&
+        d.tabSwitchCount == 0 &&
+        isValidDeviceInfo(d.deviceInfo) &&
+        d.startedAt == request.time &&
+        d.updatedAt == request.time &&
+        isValidAttemptExamBinding(d) &&
+        isValidAttemptGpaBinding(d);
+    }
+
+    function withinGraceWindow() {
+      return request.time <= existing().startedAt + duration.value(existing().durationMinutes * 60 + 60, 's');
+    }
+
+    function isValidAttemptAutosave() {
+      let d = incoming();
+      return d.diff(existing()).affectedKeys().hasOnly([
+          'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount', 'updatedAt'
+        ]) &&
+        withinGraceWindow() &&
+        d.answers is map && d.answers.size() <= 500 &&
+        d.marked is list && d.marked.size() <= 500 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
+        d.tabSwitchCount is int &&
+        d.tabSwitchCount >= existing().tabSwitchCount &&
+        d.tabSwitchCount <= 10000 &&
+        d.updatedAt == request.time;
+    }
+
+    function isValidAttemptSubmit() {
+      let d = incoming();
+      return d.status == 'submitted' &&
+        d.diff(existing()).affectedKeys().hasOnly([
+          'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount',
+          'timeTakenSeconds', 'autoSubmitted', 'lateSubmit', 'status',
+          'submittedAt', 'updatedAt'
+        ]) &&
+        d.answers is map && d.answers.size() <= 500 &&
+        d.marked is list && d.marked.size() <= 500 &&
+        d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
+        d.tabSwitchCount is int &&
+        d.tabSwitchCount >= existing().tabSwitchCount &&
+        d.tabSwitchCount <= 10000 &&
+        d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
+        d.autoSubmitted is bool &&
+        d.lateSubmit is bool &&
+        d.submittedAt == request.time &&
+        d.updatedAt == request.time &&
+        ((withinGraceWindow() && d.lateSubmit == false) ||
+          (d.lateSubmit == true && d.autoSubmitted == true && d.answers == existing().answers));
+    }
+
+    function isValidGradeWrite(isStudent) {
+      let d = incoming();
+      let expectedGpa = existing().gpaSnapshot != null ? existing().gpaSnapshot.gpaMarksMilli : 0;
+      let examMax = existing().totalMarksMilli;
+      return d.diff(existing()).affectedKeys().hasOnly([
+          'correct', 'wrong', 'skipped', 'rawExamMilli', 'examMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'accuracy',
+          'results', 'subjectBreakdown', 'questionsSnapshot', 'verified',
+          'scoreMismatch', 'gradedAt', 'updatedAt'
+        ]) &&
+        d.correct is int && d.correct >= 0 && d.correct <= 500 &&
+        d.wrong is int && d.wrong >= 0 && d.wrong <= 500 &&
+        d.skipped is int && d.skipped >= 0 && d.skipped <= 500 &&
+        d.correct + d.wrong + d.skipped <= 500 &&
+        d.rawExamMilli is int && d.rawExamMilli >= -50000000 && d.rawExamMilli <= examMax &&
+        d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= examMax &&
+        d.gpaMarksMilli == expectedGpa &&
+        d.totalScoreMilli is int && d.totalScoreMilli == d.examMarksMilli + d.gpaMarksMilli &&
+        d.maxTotalMilli == examMax + 10000 &&
+        d.accuracy is number && d.accuracy >= 0 && d.accuracy <= 100 &&
+        d.results is map && d.results.size() <= 500 &&
+        d.subjectBreakdown is map && d.subjectBreakdown.size() <= 50 &&
+        d.questionsSnapshot is list && d.questionsSnapshot.size() <= 500 &&
+        (d.questionsSnapshot.size() == 0 || d.questionsSnapshot[0] is map) &&
+        d.verified is bool && (!isStudent || d.verified == false) &&
+        d.scoreMismatch is bool && (!isStudent || d.scoreMismatch == false) &&
+        d.gradedAt == request.time &&
+        d.updatedAt == request.time;
+    }
+
+    function isValidLeaderboardEntry(d, examId, uid) {
+      return isValidId(examId) &&
+        isValidId(uid) &&
+        d.keys().hasAll([
+          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
+          'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt'
+        ]) &&
+        d.uid == uid &&
+        d.examId == examId &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
+        (d.photoURL == null || isValidUrl(d.photoURL)) &&
+        d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= 50000000 &&
+        d.totalMarksMilli is int && d.totalMarksMilli >= 0 && d.totalMarksMilli <= 50000000 &&
+        d.examMarksMilli <= d.totalMarksMilli &&
+        d.gpaMarksMilli is int && d.gpaMarksMilli >= 0 && d.gpaMarksMilli <= 10000 &&
+        d.totalScoreMilli is int && d.totalScoreMilli == d.examMarksMilli + d.gpaMarksMilli &&
+        d.maxTotalMilli is int && d.maxTotalMilli == d.totalMarksMilli + 10000 &&
+        d.correct is int && d.correct >= 0 && d.correct <= 500 &&
+        d.wrong is int && d.wrong >= 0 && d.wrong <= 500 &&
+        d.skipped is int && d.skipped >= 0 && d.skipped <= 500 &&
+        d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
+        d.verified is bool &&
+        d.submittedAt is timestamp &&
+        d.gradedAt == request.time;
+    }
+
+    function matchesGradedAttempt(d, examId, uid) {
+      let att = get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data;
+      return hasSubmittedAttempt(examId, uid) &&
+        'gradedAt' in att &&
+        d.name == att.name &&
+        d.timeTakenSeconds == att.timeTakenSeconds &&
+        d.examMarksMilli == att.examMarksMilli &&
+        d.gpaMarksMilli == att.gpaMarksMilli &&
+        d.totalScoreMilli == att.totalScoreMilli &&
+        d.maxTotalMilli == att.maxTotalMilli &&
+        d.correct == att.correct &&
+        d.wrong == att.wrong &&
+        d.skipped == att.skipped;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isOwner(uid) && isValidId(uid) && isValidUserCreate(incoming());
+      allow update: if (
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
+          isValidGpa(incoming().gpa) &&
+          incoming().gpa.savedAt == request.time
+        ) || (
+          isOwner(uid) && isValidUserLoginSync()
+        ) || (
+          isOwner(uid) &&
+          existing().attemptsStarted != true &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
+          isValidGpa(incoming().gpa) &&
+          incoming().gpa.savedAt == request.time
+        ) || (
+          isOwner(uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['attemptsStarted', 'lastExamId']) &&
+          incoming().attemptsStarted == true &&
+          isValidId(incoming().lastExamId)
+        );
+      allow delete: if false;
+    }
+
+    match /exams/{examId} {
+      allow get: if isAdmin() || (
+        isVerified() && (
+          resource == null ||
+          existing().status == 'published' ||
+          hasAttempt(examId, request.auth.uid)
+        )
+      );
+      allow list: if (
+          isAdmin() && request.query.limit != null && request.query.limit <= 200
+        ) || (
+          isVerified() &&
+          existing().status == 'published' &&
+          request.query.limit != null &&
+          request.query.limit <= 100
+        );
+      allow create: if isAdmin() && isValidId(examId) && isValidExam(incoming(), true);
+      allow update: if isAdmin() && (
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isValidExamStatus(incoming().status) &&
+          incoming().updatedAt == request.time
+        ) || isValidExam(incoming(), false)
+      );
+      allow delete: if isAdmin();
+
+      match /questions/{qid} {
+        allow get: if isAdmin() || (
+          isVerified() && (isPublishedExam(examId) || hasAttempt(examId, request.auth.uid))
+        );
+        allow list: if request.query.limit != null &&
+          request.query.limit <= 500 && (
+            isAdmin() ||
+            (isVerified() && (isPublishedExam(examId) || hasAttempt(examId, request.auth.uid)))
+          );
+        allow create, update: if isAdmin() && isValidQuestion(incoming(), qid);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /examKeys/{examId}/answers/{qid} {
+      allow get: if isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid));
+      allow list: if request.query.limit != null &&
+        request.query.limit <= 500 && (
+          isAdmin() || (isVerified() && hasSubmittedAttempt(examId, request.auth.uid))
+        );
+      allow create, update: if isAdmin() && isValidId(qid) && isValidExamKey(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isAdmin() || (
+        isVerified() && (
+          (resource == null &&
+            isValidId(attemptId) &&
+            isValidId(request.auth.uid) &&
+            attemptId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')) ||
+          (resource != null && existing().uid == request.auth.uid)
+        )
+      );
+      allow list: if (
+          isAdmin() && request.query.limit != null && request.query.limit <= 500
+        ) || (
+          isVerified() &&
+          existing().uid == request.auth.uid &&
+          request.query.limit != null &&
+          request.query.limit <= 100
+        );
+      allow create: if isVerified() && isValidAttemptCreate(incoming(), attemptId);
+      allow update: if (
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptAutosave()
+        ) || (
+          isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptSubmit()
+        ) || (
+          isOwner(existing().uid) &&
+          existing().status == 'submitted' &&
+          !('gradedAt' in existing()) &&
+          isValidGradeWrite(true)
+        ) || (
+          isAdmin() &&
+          existing().status == 'submitted' &&
+          isValidGradeWrite(false)
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /leaderboard/{examId}/entries/{uid} {
+      allow get: if isAdmin() || (isVerified() && isPublishedExam(examId));
+      allow list: if isVerified() &&
+        existing().totalScoreMilli >= 0 &&
+        request.query.limit != null &&
+        request.query.limit <= 100 &&
+        (isAdmin() || isPublishedExam(examId));
+      allow create: if (
+          isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid)
+        ) || (
+          isOwner(uid) &&
+          isPublishedExam(examId) &&
+          incoming().verified == false &&
+          isValidLeaderboardEntry(incoming(), examId, uid) &&
+          matchesGradedAttempt(incoming(), examId, uid)
+        );
+      allow update: if isAdmin() && isValidLeaderboardEntry(incoming(), examId, uid);
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
-  match /exams/{eid}{allow read:if admin()||(verified()&&resource.data.status=='published');allow write:if admin();match /questions/{qid}{allow read:if admin()||(verified()&&published(eid));allow write:if admin();}}
-  match /examKeys/{eid}/answers/{qid}{allow read:if admin()||(verified()&&exists(attemptPath(eid,request.auth.uid))&&get(attemptPath(eid,request.auth.uid)).data.status=='submitted');allow write:if admin();}
-  match /attempts/{aid}{
-   allow read:if admin()||(verified()&&resource.data.uid==request.auth.uid);
-   allow create:if verified()&&aid==request.resource.data.examId+'_'+request.auth.uid&&request.resource.data.uid==request.auth.uid&&request.resource.data.status=='in_progress'&&request.resource.data.startedAt==request.time&&published(request.resource.data.examId)&&getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.gpa==request.resource.data.gpaSnapshot&&getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.attemptsStarted==true&&getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastExamId==request.resource.data.examId&&request.resource.data.keys().hasOnly(['examId','uid','name','gpaSnapshot','durationMinutesSnapshot','status','startedAt','order','optionMap','answers','marked','tabSwitchCount','updatedAt']);
-   allow update:if admin()||(verified()&&resource.data.uid==request.auth.uid&&resource.data.status=='in_progress'&&request.resource.data.uid==resource.data.uid&&request.resource.data.examId==resource.data.examId&&request.resource.data.startedAt==resource.data.startedAt&&((request.resource.data.status=='in_progress'&&request.time<resource.data.startedAt+duration.value(resource.data.durationMinutesSnapshot,'m')&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers','marked','updatedAt']))||(request.resource.data.status=='submitted'&&request.resource.data.submittedAt==request.time&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers','marked','status','submittedAt','autoSubmitted','timeSpent','updatedAt']))))||(verified()&&resource.data.uid==request.auth.uid&&resource.data.status=='submitted'&&resource.data.gradedAt==null&&request.resource.data.status=='submitted'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correct','wrong','skipped','rawScore','scoreOutOf100','scoreMilli','totalMarks','questionsSnapshot','gradedAt','gradingVersion']));
-   allow delete:if admin();
-  }
-  match /leaderboard/{eid}/entries/{uid}{allow read:if verified();allow create,update:if verified()&&request.auth.uid==uid;allow delete:if admin();}
-  match /{document=**}{allow read,write:if false;}
- }
 }

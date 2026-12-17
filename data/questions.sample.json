@@ -1,1 +1,90 @@
-{"exam":{"id":"sample","title":"Biology Practice","durationMinutes":10,"totalQuestions":2,"marksPerQuestion":1,"negativeMarking":0.25},"questions":[{"id":"q1","question":"Which organelle produces most ATP?","options":{"A":"Golgi","B":"Mitochondrion","C":"Ribosome","D":"Lysosome"},"answer":"B","explanation":"Mitochondria produce ATP.","subject":"Biology"},{"id":"q2","question":"কোষের নিয়ন্ত্রণকেন্দ্র কোনটি?","options":{"A":"নিউক্লিয়াস","B":"রাইবোজোম","C":"লাইসোজোম","D":"গলজি বডি"},"answer":"A","explanation":"নিউক্লিয়াস কোষের কার্যক্রম নিয়ন্ত্রণ করে।","subject":"Biology"}]}
+{
+  "exam": {
+    "id": "ju-d-sample-01",
+    "title": "JU-D Sample Practice Set (Bangla + English)",
+    "description": "A short 5-question sample set demonstrating Bangla and English questions across D-Unit subjects.",
+    "subject": "Botany",
+    "durationMinutes": 50,
+    "totalQuestions": 5,
+    "marksPerQuestion": 1.125,
+    "negativeMarking": 0.25,
+    "oneTimeOnly": true,
+    "instructions": [
+      "Each correct answer earns 1.125 marks and each wrong answer deducts 0.25 marks.",
+      "You have only one attempt. The timer cannot be paused once started.",
+      "Your answers are auto-saved continuously."
+    ]
+  },
+  "questions": [
+    {
+      "id": 1,
+      "question": "Which cell organelle is primarily responsible for ATP synthesis during aerobic respiration?",
+      "image": null,
+      "options": {
+        "A": "Golgi apparatus",
+        "B": "Mitochondrion",
+        "C": "Ribosome",
+        "D": "Lysosome"
+      },
+      "answer": "B",
+      "explanation": "Mitochondria perform oxidative phosphorylation along the inner membrane to generate most cellular ATP.",
+      "subject": "Botany"
+    },
+    {
+      "id": 2,
+      "question": "মানবদেহের হৃৎপিণ্ডের কোন প্রকোষ্ঠটি সবচেয়ে পুরু পেশিপ্রাচীরযুক্ত?",
+      "image": null,
+      "options": {
+        "A": "ডান অলিন্দ",
+        "B": "বাম অলিন্দ",
+        "C": "ডান নিলয়",
+        "D": "বাম নিলয়"
+      },
+      "answer": "D",
+      "explanation": "বাম নিলয় অক্সিজেনযুক্ত রক্ত মহাধমনীর মাধ্যমে সমগ্র দেহে পাম্প করে, তাই এর প্রাচীর সবচেয়ে পুরু।",
+      "subject": "Zoology"
+    },
+    {
+      "id": 3,
+      "question": "What is the pH of a 0.001 M aqueous HCl solution at 25°C assuming complete dissociation?",
+      "image": null,
+      "options": {
+        "A": "1",
+        "B": "2",
+        "C": "3",
+        "D": "4"
+      },
+      "answer": "C",
+      "explanation": "HCl is a strong acid, so [H+] = 10^-3 M and pH = -log10(10^-3) = 3.",
+      "subject": "Chem 1st"
+    },
+    {
+      "id": 4,
+      "question": "'অর্বাচীন' শব্দের সঠিক বিপরীত শব্দ কোনটি?",
+      "image": null,
+      "options": {
+        "A": "প্রাচীন",
+        "B": "নবীন",
+        "C": "আধুনিক",
+        "D": "অনাগত"
+      },
+      "answer": "A",
+      "explanation": "'অর্বাচীন' অর্থ নবীন বা আধুনিক; এর বিপরীত শব্দ 'প্রাচীন'।",
+      "subject": "Bengali"
+    },
+    {
+      "id": 5,
+      "question": "Choose the next number in the sequence: 2, 6, 12, 20, 30, ?",
+      "image": null,
+      "options": {
+        "A": "36",
+        "B": "40",
+        "C": "42",
+        "D": "44"
+      },
+      "answer": "C",
+      "explanation": "Differences increase by 2 each step (+4, +6, +8, +10, +12), so 30 + 12 = 42 (n × (n + 1)).",
+      "subject": "IQ"
+    }
+  ]
+}

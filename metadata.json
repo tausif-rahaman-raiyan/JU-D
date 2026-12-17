@@ -1,0 +1,5 @@
+{
+  "name": "JU-D Exam Portal",
+  "description": "Online exam portal for JU-D preparation with authentication, timed exams, history, leaderboard, and admin question management.",
+  "requestFramePermissions": []
+}

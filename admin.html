@@ -1,1 +1,65 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><link rel="stylesheet" href="./assets/css/app.css"></head><body><header><a href="./">JU-D ADMIN</a></header><main><h1>Admin console</h1><div class="tabs"><button data-admin="editor">Create exam</button><button data-admin="exams">Manage exams</button><button data-admin="attempts">Attempts</button><button data-admin="students">Students</button></div><div id="admin"></div></main><script type="module" src="./assets/js/portal.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-auth-loading="true">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Console — JU-D Exam Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="./assets/css/tokens.css">
+  <link rel="stylesheet" href="./assets/css/base.css">
+  <link rel="stylesheet" href="./assets/css/components.css">
+  <link rel="stylesheet" href="./assets/css/admin.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('jud_theme');
+        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Skip to admin console</a>
+
+  <div class="auth-gate-loader" role="status" aria-live="polite">
+    <div class="auth-gate-inner">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>Verifying administrator access...</span>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header id="siteHeader" class="site-header"></header>
+    <main id="mainContent" class="container page-main">
+      <div class="page-head">
+        <div>
+          <h1>Admin Console</h1>
+          <p>Manage exams, question banks, student GPAs, attempts, score verification, and exports.</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="quickCreateExamBtn">Create Exam</button>
+      </div>
+
+      <div class="admin-tabs-wrap">
+        <div class="tabs" role="tablist" aria-label="Admin sections" id="adminTabs">
+          <button type="button" class="tab-btn" role="tab" aria-selected="true" data-admin-tab="dashboard">Dashboard</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="exams">Exams</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="editor">Create / Edit Exam</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="attempts">Attempts</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="students">Students</button>
+          <span class="tab-indicator" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div id="adminError" class="banner banner-danger" hidden></div>
+      <div id="adminRoot"></div>
+    </main>
+  </div>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="./assets/js/admin.js"></script>
+</body>
+</html>

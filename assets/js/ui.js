@@ -1,0 +1,902 @@
+/**
+ * Shared UI components: inline Lucide SVG icons (no emojis), theme toggle,
+ * sticky glass header with avatar dropdown, sliding tab indicator, toasts,
+ * accessible modal with focus trap & ESC, confirm modal, skeletons, empty states,
+ * and the mandatory/editable SSC+HSC GPA modal.
+ */
+import {
+  $,
+  calculateGpaMarks,
+  el,
+  formatError,
+  getInitials,
+  isValidGpaInput,
+  sanitizeHttpUrl,
+  sanitizeName,
+} from "./utils.js";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const ICON_PATHS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  logOut: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  medal: '<path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><path d="M11 12 5.12 2.2"/><path d="m13 12 5.88-9.8"/><path d="M8 7h8"/><circle cx="12" cy="17" r="5"/><path d="M12 18v-2h-.5"/>',
+  strike: '<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/>',
+  cloudOff: '<path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  edit: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
+  arrowUp: '<path d="m18 15-6-6-6 6"/>',
+  arrowDown: '<path d="m6 9 6 6 6-6"/>',
+  gradCap: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+};
+
+/**
+ * Renders a static Lucide-style inline SVG icon (only accepts known icon keys).
+ * @param {keyof typeof ICON_PATHS} name
+ * @param {number} [size=18]
+ */
+export function icon(name, size = 18) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(
+    `<svg xmlns="${SVG_NS}">${ICON_PATHS[name] || ""}</svg>`,
+    "image/svg+xml"
+  );
+  for (const child of Array.from(doc.documentElement.childNodes)) {
+    svg.appendChild(document.importNode(child, true));
+  }
+  return svg;
+}
+
+/** @returns {'light'|'dark'} */
+export function getTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
+/** @param {'light'|'dark'} theme */
+export function setTheme(theme) {
+  if (theme === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+  try {
+    localStorage.setItem("jud_theme", theme);
+  } catch {
+    // ignore storage errors
+  }
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => syncThemeButton(btn));
+}
+
+function syncThemeButton(btn) {
+  const dark = getTheme() === "dark";
+  btn.replaceChildren(icon(dark ? "sun" : "moon", 18));
+  btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  btn.setAttribute("title", dark ? "Light mode" : "Dark mode");
+}
+
+/** @param {HTMLElement|null} btn */
+export function wireThemeButton(btn) {
+  if (!btn) return;
+  btn.setAttribute("data-theme-toggle", "");
+  syncThemeButton(btn);
+  btn.onclick = () => setTheme(getTheme() === "dark" ? "light" : "dark");
+}
+
+/**
+ * Displays a transient toast notification.
+ * @param {string} message
+ * @param {'info'|'success'|'warning'|'danger'} [variant='info']
+ * @param {number} [durationMs=4000]
+ */
+export function toast(message, variant = "info", durationMs = 4000) {
+  const region = $("toastRegion");
+  if (!region) return;
+  const iconName =
+    variant === "success"
+      ? "checkCircle"
+      : variant === "warning" || variant === "danger"
+        ? "alert"
+        : "info";
+  const item = el(
+    "div",
+    { class: `toast toast-${variant}`, role: variant === "danger" ? "alert" : "status" },
+    icon(iconName, 18),
+    el("span", { style: { flex: "1" }, text: message }),
+    el(
+      "button",
+      {
+        type: "button",
+        class: "btn btn-ghost btn-icon-sm",
+        "aria-label": "Dismiss notification",
+        style: { width: "26px", height: "26px", minHeight: "26px" },
+        onClick: () => item.remove(),
+      },
+      icon("x", 14)
+    )
+  );
+  region.appendChild(item);
+  if (durationMs > 0) {
+    setTimeout(() => item.remove(), durationMs);
+  }
+}
+
+/**
+ * Sets or clears loading spinner state on a button.
+ * @param {HTMLButtonElement|null} btn
+ * @param {boolean} loading
+ */
+export function setButtonLoading(btn, loading) {
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.classList.toggle("is-loading", loading);
+}
+
+/**
+ * Builds an avatar element using validated photoURL or initials fallback.
+ * @param {string} name
+ * @param {string|null|undefined} photoURL
+ */
+export function createAvatar(name, photoURL) {
+  const wrap = el("span", { class: "avatar", "aria-hidden": "true" });
+  const safeUrl = sanitizeHttpUrl(photoURL);
+  if (safeUrl) {
+    const img = el("img", { src: safeUrl, alt: "", referrerpolicy: "no-referrer" });
+    img.addEventListener("error", () => {
+      wrap.replaceChildren(document.createTextNode(getInitials(name)));
+    });
+    wrap.appendChild(img);
+  } else {
+    wrap.textContent = getInitials(name);
+  }
+  return wrap;
+}
+
+/**
+ * Renders the shared sticky navigation header.
+ * @param {HTMLElement|null} container
+ * @param {{ user: any, isAdmin: boolean, active: 'home'|'history'|'leaderboard'|'admin'|'exam'|'result', onSignOut: Function }} opts
+ */
+export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
+  if (!container) return;
+  const displayName = sanitizeName(user?.displayName || user?.email);
+  const homeHref = isAdmin ? "./index.html?view=student" : "./index.html";
+
+  const navLinks = [
+    { key: "home", label: "My Exams", href: homeHref, icon: "book" },
+    { key: "history", label: "History", href: "./history.html", icon: "history" },
+    { key: "leaderboard", label: "Leaderboard", href: "./leaderboard.html", icon: "trophy" },
+  ];
+  if (isAdmin) {
+    navLinks.push({ key: "admin", label: "Admin", href: "./admin.html", icon: "shield" });
+  }
+
+  const nav = el(
+    "nav",
+    { class: "site-nav", "aria-label": "Primary navigation" },
+    navLinks.map((item) =>
+      el("a", {
+        href: item.href,
+        text: item.label,
+        "aria-current": active === item.key ? "page" : null,
+      })
+    )
+  );
+
+  const themeBtn = el("button", { type: "button", class: "btn btn-ghost btn-icon" });
+  wireThemeButton(themeBtn);
+
+  const dropdown = el(
+    "div",
+    { class: "dropdown", role: "menu", hidden: true },
+    el(
+      "div",
+      { class: "dropdown-head" },
+      el("strong", { text: displayName }),
+      el("span", { text: user?.email || "" })
+    ),
+    navLinks.map((item) =>
+      el(
+        "a",
+        { class: "dropdown-item", href: item.href, role: "menuitem" },
+        icon(item.icon, 16),
+        el("span", { text: item.label })
+      )
+    ),
+    el(
+      "button",
+      {
+        type: "button",
+        class: "dropdown-item danger",
+        role: "menuitem",
+        onClick: () => {
+          dropdown.hidden = true;
+          onSignOut();
+        },
+      },
+      icon("logOut", 16),
+      el("span", { text: "Sign out" })
+    )
+  );
+
+  const menuBtn = el(
+    "button",
+    {
+      type: "button",
+      class: "user-menu-btn",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      onClick: (e) => {
+        e.stopPropagation();
+        const open = dropdown.hidden;
+        dropdown.hidden = !open;
+        menuBtn.setAttribute("aria-expanded", String(open));
+      },
+    },
+    createAvatar(displayName, user?.photoURL),
+    el("span", { class: "user-menu-name", text: displayName }),
+    icon("chevronDown", 14)
+  );
+
+  const menuWrap = el("div", { class: "user-menu" }, menuBtn, dropdown);
+
+  const closeMenu = (e) => {
+    if (!menuWrap.contains(e.target)) {
+      dropdown.hidden = true;
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
+  };
+  document.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      dropdown.hidden = true;
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  const brand = el(
+    "a",
+    { class: "brand", href: isAdmin ? "./admin.html" : "./index.html" },
+    el("span", { class: "brand-mark", "aria-hidden": "true", text: "JD" }),
+    el("span", { text: "JU-D Exam Portal" })
+  );
+
+  container.replaceChildren(
+    el(
+      "div",
+      { class: "container site-header-inner" },
+      brand,
+      nav,
+      el("div", { class: "header-actions" }, themeBtn, menuWrap)
+    )
+  );
+}
+
+/**
+ * Animates a sliding underline indicator beneath the active tab.
+ * @param {HTMLElement|null} tablist
+ */
+export function updateTabIndicator(tablist) {
+  if (!tablist) return;
+  const indicator = tablist.querySelector(".tab-indicator");
+  const active = tablist.querySelector('[role="tab"][aria-selected="true"]');
+  if (!indicator || !active) return;
+  indicator.style.width = `${active.offsetWidth}px`;
+  indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+}
+
+/**
+ * Opens an accessible modal dialog with focus trap and ESC handling.
+ * @param {{ title: string, subtitle?: string, content: Node|Node[], actions?: Node[], dismissible?: boolean, size?: 'md'|'lg', onClose?: Function }} opts
+ */
+export function openModal({
+  title,
+  subtitle = "",
+  content,
+  actions = [],
+  dismissible = true,
+  size = "md",
+  onClose,
+}) {
+  const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const titleId = `modal-title-${Math.random().toString(36).slice(2, 8)}`;
+
+  const close = () => {
+    document.removeEventListener("keydown", onKeyDown);
+    backdrop.remove();
+    if (prevFocus && document.contains(prevFocus)) prevFocus.focus();
+    if (onClose) onClose();
+  };
+
+  const closeBtn = dismissible
+    ? el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-ghost btn-icon-sm",
+          "aria-label": "Close dialog",
+          onClick: close,
+        },
+        icon("x", 18)
+      )
+    : null;
+
+  const dialog = el(
+    "div",
+    {
+      class: size === "lg" ? "modal modal-lg" : "modal",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": titleId,
+      tabindex: "-1",
+      onClick: (e) => e.stopPropagation(),
+    },
+    el(
+      "div",
+      { class: "modal-head" },
+      el(
+        "div",
+        {},
+        el("h2", { id: titleId, text: title }),
+        subtitle ? el("p", { class: "muted text-sm mt-2", text: subtitle }) : null
+      ),
+      closeBtn
+    ),
+    el("div", { class: "modal-body" }, Array.isArray(content) ? content : [content]),
+    actions.length ? el("div", { class: "modal-foot" }, actions) : null
+  );
+
+  const backdrop = el(
+    "div",
+    {
+      class: "modal-backdrop",
+      onClick: () => {
+        if (dismissible) close();
+      },
+    },
+    dialog
+  );
+
+  const getFocusable = () =>
+    Array.from(
+      dialog.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    );
+
+  const onKeyDown = (e) => {
+    if (e.key === "Escape" && dismissible) {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key === "Tab") {
+      const nodes = getFocusable();
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+
+  document.body.appendChild(backdrop);
+  document.addEventListener("keydown", onKeyDown);
+  const focusable = getFocusable();
+  (focusable[0] || dialog).focus();
+
+  return { close, dialog, backdrop };
+}
+
+/**
+ * Shows a confirmation modal and resolves to true (confirm) or false (cancel).
+ * @param {{ title: string, message: string, confirmLabel?: string, cancelLabel?: string, danger?: boolean }} opts
+ */
+export function confirmModal({
+  title,
+  message,
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  danger = false,
+}) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const modal = openModal({
+      title,
+      content: el("p", { class: "muted text-sm", text: message }),
+      actions: [
+        el("button", {
+          type: "button",
+          class: "btn btn-secondary",
+          text: cancelLabel,
+          onClick: () => {
+            modal.close();
+            finish(false);
+          },
+        }),
+        el("button", {
+          type: "button",
+          class: danger ? "btn btn-danger" : "btn btn-primary",
+          text: confirmLabel,
+          onClick: () => {
+            modal.close();
+            finish(true);
+          },
+        }),
+      ],
+      onClose: () => finish(false),
+    });
+  });
+}
+
+/**
+ * Renders card skeleton placeholders.
+ * @param {HTMLElement} container
+ * @param {number} [count=3]
+ */
+export function renderExamSkeletons(container, count = 3) {
+  const nodes = [];
+  for (let i = 0; i < count; i += 1) {
+    nodes.push(
+      el(
+        "div",
+        { class: "exam-card", "aria-hidden": "true" },
+        el("div", { class: "skeleton skeleton-line", style: { width: "90px" } }),
+        el("div", { class: "skeleton skeleton-title" }),
+        el("div", { class: "skeleton skeleton-line" }),
+        el("div", { class: "skeleton skeleton-line", style: { width: "65%" } }),
+        el(
+          "div",
+          { class: "exam-card-foot" },
+          el("div", { class: "skeleton skeleton-line", style: { width: "100px" } }),
+          el("div", { class: "skeleton skeleton-btn" })
+        )
+      )
+    );
+  }
+  container.replaceChildren(...nodes);
+}
+
+/**
+ * Builds an empty state element with an inline SVG illustration.
+ * @param {{ title: string, description: string, action?: Node|null }} opts
+ */
+export function createEmptyState({ title, description, action = null }) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 80 80");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("aria-hidden", "true");
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(
+    `<svg xmlns="${SVG_NS}">
+      <rect x="12" y="14" width="56" height="52" rx="12" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>
+      <rect x="22" y="28" width="24" height="6" rx="3" fill="currentColor" opacity="0.35"/>
+      <rect x="22" y="40" width="36" height="5" rx="2.5" fill="currentColor" opacity="0.22"/>
+      <rect x="22" y="50" width="28" height="5" rx="2.5" fill="currentColor" opacity="0.22"/>
+    </svg>`,
+    "image/svg+xml"
+  );
+  for (const child of Array.from(doc.documentElement.childNodes)) {
+    svg.appendChild(document.importNode(child, true));
+  }
+  return el(
+    "div",
+    { class: "empty-state" },
+    svg,
+    el("h3", { text: title }),
+    el("p", { text: description }),
+    action
+  );
+}
+
+/**
+ * Opens the SSC + HSC GPA modal with live validation and live GPA marks preview.
+ * @param {{ initial?: { ssc?: number, hsc?: number } | null, required?: boolean, title?: string, subtitle?: string, onSave: (calc: { ssc:number, hsc:number, gpaMarks:number, gpaMarksMilli:number }) => Promise<void> }} opts
+ */
+export function openGpaModal({
+  initial = null,
+  required = false,
+  title = "Save your GPA",
+  subtitle = "Enter your SSC and HSC GPA (0.00 to 5.00). GPA marks are locked once you start your first exam.",
+  onSave,
+}) {
+  const sscInput = el("input", {
+    id: "modalSscInput",
+    class: "input mono",
+    type: "number",
+    min: "0",
+    max: "5",
+    step: "0.01",
+    inputmode: "decimal",
+    placeholder: "e.g. 5.00",
+    value: initial?.ssc != null ? Number(initial.ssc).toFixed(2) : "",
+    required: true,
+  });
+  const hscInput = el("input", {
+    id: "modalHscInput",
+    class: "input mono",
+    type: "number",
+    min: "0",
+    max: "5",
+    step: "0.01",
+    inputmode: "decimal",
+    placeholder: "e.g. 5.00",
+    value: initial?.hsc != null ? Number(initial.hsc).toFixed(2) : "",
+    required: true,
+  });
+
+  const sscErr = el("span", { class: "field-error" });
+  const hscErr = el("span", { class: "field-error" });
+  const formErr = el("div", { class: "banner banner-danger text-xs", hidden: true });
+  const previewVal = el("strong", { text: "0.00 / 10" });
+  const previewFormula = el("span", { class: "text-xs", text: "SSC × 0.75 + HSC × 1.25" });
+
+  const saveBtn = el(
+    "button",
+    { type: "submit", class: "btn btn-primary" },
+    el("span", { class: "btn-label", text: "Save GPA" })
+  );
+
+  const updatePreview = () => {
+    const sscOk = isValidGpaInput(sscInput.value);
+    const hscOk = isValidGpaInput(hscInput.value);
+    sscErr.textContent = sscInput.value && !sscOk ? "Enter 0.00 to 5.00 (max 2 decimals)." : "";
+    hscErr.textContent = hscInput.value && !hscOk ? "Enter 0.00 to 5.00 (max 2 decimals)." : "";
+    sscInput.setAttribute("aria-invalid", String(Boolean(sscInput.value && !sscOk)));
+    hscInput.setAttribute("aria-invalid", String(Boolean(hscInput.value && !hscOk)));
+
+    if (sscOk && hscOk) {
+      const calc = calculateGpaMarks(sscInput.value, hscInput.value);
+      previewVal.textContent = `${calc.gpaMarks.toFixed(2)} / 10`;
+      previewFormula.textContent = `${calc.ssc.toFixed(2)} × 0.75 + ${calc.hsc.toFixed(2)} × 1.25`;
+      saveBtn.disabled = false;
+    } else {
+      previewVal.textContent = "— / 10";
+      previewFormula.textContent = "SSC × 0.75 + HSC × 1.25";
+      saveBtn.disabled = true;
+    }
+  };
+
+  sscInput.addEventListener("input", updatePreview);
+  hscInput.addEventListener("input", updatePreview);
+  updatePreview();
+
+  const form = el(
+    "form",
+    { class: "stack-4", novalidate: true },
+    el(
+      "div",
+      { class: "gpa-grid" },
+      el(
+        "div",
+        { class: "field" },
+        el("label", { class: "field-label", for: "modalSscInput", text: "SSC GPA" }),
+        sscInput,
+        sscErr
+      ),
+      el(
+        "div",
+        { class: "field" },
+        el("label", { class: "field-label", for: "modalHscInput", text: "HSC GPA" }),
+        hscInput,
+        hscErr
+      )
+    ),
+    el(
+      "div",
+      { class: "gpa-preview-box" },
+      el("div", {}, el("div", { class: "text-xs font-semibold", text: "Calculated GPA Marks" }), previewFormula),
+      previewVal
+    ),
+    formErr
+  );
+
+  const actions = [];
+  let modalHandle;
+
+  if (!required) {
+    actions.push(
+      el("button", {
+        type: "button",
+        class: "btn btn-secondary",
+        text: "Cancel",
+        onClick: () => modalHandle.close(),
+      })
+    );
+  }
+  saveBtn.setAttribute("form", "gpaModalForm");
+  form.id = "gpaModalForm";
+  actions.push(saveBtn);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!isValidGpaInput(sscInput.value) || !isValidGpaInput(hscInput.value)) {
+      updatePreview();
+      return;
+    }
+    const calc = calculateGpaMarks(sscInput.value, hscInput.value);
+    formErr.hidden = true;
+    setButtonLoading(saveBtn, true);
+    try {
+      await onSave(calc);
+      modalHandle.close();
+      toast(`GPA saved (${calc.gpaMarks.toFixed(2)} / 10).`, "success");
+    } catch (err) {
+      formErr.textContent = formatError(err);
+      formErr.hidden = false;
+    } finally {
+      setButtonLoading(saveBtn, false);
+    }
+  });
+
+  modalHandle = openModal({
+    title,
+    subtitle,
+    content: form,
+    actions,
+    dismissible: !required,
+  });
+
+  return modalHandle;
+}
+
+/**
+ * Renders the reusable question review list (used on result.html for both student and admin).
+ * @param {HTMLElement} container
+ * @param {Array<any>} snapshot
+ * @param {Array<string>} [markedIds=[]]
+ */
+export function renderReviewSection(container, snapshot, markedIds = []) {
+  const markedSet = new Set(markedIds || []);
+  let activeFilter = "all";
+  let searchTerm = "";
+
+  const counts = {
+    all: snapshot.length,
+    correct: snapshot.filter((q) => q.isCorrect).length,
+    wrong: snapshot.filter((q) => q.userAnswer && !q.isCorrect).length,
+    skipped: snapshot.filter((q) => !q.userAnswer).length,
+    marked: snapshot.filter((q) => markedSet.has(String(q.id))).length,
+  };
+
+  const filters = [
+    { key: "all", label: `All (${counts.all})` },
+    { key: "correct", label: `Correct (${counts.correct})` },
+    { key: "wrong", label: `Wrong (${counts.wrong})` },
+    { key: "skipped", label: `Skipped (${counts.skipped})` },
+    { key: "marked", label: `Marked (${counts.marked})` },
+  ];
+
+  const chipGroup = el("div", { class: "chip-group", role: "group", "aria-label": "Filter reviewed questions" });
+  const searchInput = el("input", {
+    type: "search",
+    class: "input",
+    placeholder: "Search questions or explanations...",
+    "aria-label": "Search questions",
+  });
+  const listWrap = el("div", { class: "stack-3" });
+  let renderLimit = 40;
+
+  const renderList = () => {
+    const term = searchTerm.trim().toLowerCase();
+    const filtered = snapshot.filter((q) => {
+      if (activeFilter === "correct" && !q.isCorrect) return false;
+      if (activeFilter === "wrong" && !(q.userAnswer && !q.isCorrect)) return false;
+      if (activeFilter === "skipped" && q.userAnswer) return false;
+      if (activeFilter === "marked" && !markedSet.has(String(q.id))) return false;
+      if (term) {
+        const hay = `${q.question || ""} ${q.explanation || ""} ${q.subject || ""}`.toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      listWrap.replaceChildren(
+        createEmptyState({
+          title: "No matching questions",
+          description: "Try a different filter tab or clear your search query.",
+        })
+      );
+      return;
+    }
+
+    const slice = filtered.slice(0, renderLimit);
+    const nodes = slice.map((q) => {
+      const index = snapshot.indexOf(q) + 1;
+      const statusChip = q.isCorrect
+        ? el("span", { class: "chip-static chip-success", text: "Correct" })
+        : q.userAnswer
+          ? el("span", { class: "chip-static chip-danger", text: "Wrong" })
+          : el("span", { class: "chip-static", text: "Skipped" });
+
+      const options = Array.isArray(q.optionsInOrder) ? q.optionsInOrder : [];
+      const optNodes = options.map((opt, idx) => {
+        const displayLetter = String.fromCharCode(65 + idx);
+        const isCorrectOpt = opt.key === q.correctAnswer;
+        const isSelectedOpt = opt.key === q.userAnswer;
+        const cls = isCorrectOpt
+          ? "review-option is-correct"
+          : isSelectedOpt
+            ? "review-option is-wrong"
+            : "review-option";
+        const tag = isCorrectOpt && isSelectedOpt
+          ? "Your answer · Correct"
+          : isCorrectOpt
+            ? "Correct answer"
+            : isSelectedOpt
+              ? "Your answer"
+              : "";
+        return el(
+          "div",
+          { class: cls },
+          el("span", { class: "mono font-semibold", text: `${displayLetter}.` }),
+          el("span", { style: { flex: "1", whiteSpace: "pre-wrap" }, text: opt.text || "" }),
+          tag ? el("span", { class: "text-xs font-semibold", text: tag }) : null
+        );
+      });
+
+      const safeImg = sanitizeHttpUrl(q.image);
+      let imgNode = null;
+      if (safeImg) {
+        const img = el("img", { src: safeImg, alt: `Question ${index} figure`, referrerpolicy: "no-referrer" });
+        img.addEventListener("error", () => {
+          imgNode.replaceChildren(el("div", { class: "question-image-fallback", text: "Image could not be loaded." }));
+        });
+        imgNode = el("div", { class: "question-image-wrap" }, img);
+      }
+
+      const details = el(
+        "details",
+        { class: "review-card", open: filtered.length <= 10 },
+        el(
+          "summary",
+          { class: "review-summary" },
+          el(
+            "div",
+            { class: "stack-2", style: { minWidth: "0", flex: "1" } },
+            el(
+              "div",
+              { class: "row-wrap", style: { gap: "8px" } },
+              el("span", { class: "mono text-xs muted font-semibold", text: `Q${index}` }),
+              q.subject ? el("span", { class: "text-xs muted", text: q.subject }) : null,
+              markedSet.has(String(q.id)) ? el("span", { class: "chip-static chip-review", text: "Marked" }) : null,
+              q.deletedAfterStart ? el("span", { class: "chip-static chip-warning", text: "Removed from bank" }) : null
+            ),
+            el("span", { style: { fontWeight: "500", whiteSpace: "pre-wrap" }, text: q.question || "" })
+          ),
+          statusChip
+        ),
+        el(
+          "div",
+          { class: "review-body" },
+          imgNode,
+          el("div", { class: "stack-2" }, optNodes),
+          q.explanation
+            ? el(
+                "div",
+                { class: "review-explanation" },
+                el("strong", { text: "Explanation: " }),
+                el("span", { text: q.explanation })
+              )
+            : null
+        )
+      );
+      return details;
+    });
+
+    if (filtered.length > renderLimit) {
+      nodes.push(
+        el(
+          "button",
+          {
+            type: "button",
+            class: "btn btn-secondary",
+            onClick: () => {
+              renderLimit += 40;
+              renderList();
+            },
+          },
+          `Show more (${filtered.length - renderLimit} remaining)`
+        )
+      );
+    }
+
+    listWrap.replaceChildren(...nodes);
+  };
+
+  filters.forEach((f) => {
+    const btn = el("button", {
+      type: "button",
+      class: "chip",
+      "aria-pressed": String(f.key === activeFilter),
+      text: f.label,
+      onClick: () => {
+        activeFilter = f.key;
+        renderLimit = 40;
+        chipGroup.querySelectorAll(".chip").forEach((c, idx) => {
+          c.setAttribute("aria-pressed", String(filters[idx].key === activeFilter));
+        });
+        renderList();
+      },
+    });
+    chipGroup.appendChild(btn);
+  });
+
+  searchInput.addEventListener("input", () => {
+    searchTerm = searchInput.value;
+    renderLimit = 40;
+    renderList();
+  });
+
+  const expandAllBtn = el("button", {
+    type: "button",
+    class: "btn btn-ghost btn-sm no-print",
+    text: "Expand all",
+    onClick: () => {
+      const cards = listWrap.querySelectorAll("details.review-card");
+      const anyClosed = Array.from(cards).some((d) => !d.open);
+      cards.forEach((d) => { d.open = anyClosed; });
+      expandAllBtn.textContent = anyClosed ? "Collapse all" : "Expand all";
+    },
+  });
+
+  container.replaceChildren(
+    el(
+      "div",
+      { class: "stack-4" },
+      el(
+        "div",
+        { class: "row-between no-print", style: { flexWrap: "wrap" } },
+        el("h2", { text: "Question Review" }),
+        expandAllBtn
+      ),
+      el(
+        "div",
+        { class: "row-wrap no-print" },
+        el("div", { class: "search-wrap" }, searchInput),
+        chipGroup
+      ),
+      listWrap
+    )
+  );
+  renderList();
+}

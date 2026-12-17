@@ -1,18 +1,35 @@
-name: Deploy Firebase exam portal
+name: Deploy JU-D Exam Portal to GitHub Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Generate Firebase config
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stage static site
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp index.html exam.html result.html history.html leaderboard.html admin.html 404.html .nojekyll _site/
+          cp -r assets data _site/
+          rm -f _site/assets/js/firebase-config.js
+
+      - name: Generate Firebase config from GitHub Secrets
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
@@ -22,22 +39,62 @@ jobs:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
           FIREBASE_MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
         run: |
-          python - <<'PY'
-          import json,os
-          n=['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId']
-          k=['FIREBASE_API_KEY','FIREBASE_AUTH_DOMAIN','FIREBASE_PROJECT_ID','FIREBASE_STORAGE_BUCKET','FIREBASE_MESSAGING_SENDER_ID','FIREBASE_APP_ID','FIREBASE_MEASUREMENT_ID']
-          c={a:os.environ.get(b,'') for a,b in zip(n,k)}
-          if not all(c.values()): raise SystemExit('Missing Firebase Actions secrets')
-          open('assets/js/firebase-config.js','w').write('export const firebaseConfig = '+json.dumps(c)+';')
+          python3 - <<'PY'
+          import json, os, sys
+
+          required = [
+              ("apiKey", "FIREBASE_API_KEY"),
+              ("authDomain", "FIREBASE_AUTH_DOMAIN"),
+              ("projectId", "FIREBASE_PROJECT_ID"),
+              ("storageBucket", "FIREBASE_STORAGE_BUCKET"),
+              ("messagingSenderId", "FIREBASE_MESSAGING_SENDER_ID"),
+              ("appId", "FIREBASE_APP_ID"),
+          ]
+          config = {}
+          missing = []
+          for key, env_name in required:
+              val = os.environ.get(env_name, "").strip()
+              if not val:
+                  missing.append(env_name)
+              else:
+                  config[key] = val
+
+          if missing:
+              print("ERROR: Missing required GitHub Actions secrets:", ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+
+          measurement_id = os.environ.get("FIREBASE_MEASUREMENT_ID", "").strip()
+          if measurement_id:
+              config["measurementId"] = measurement_id
+          else:
+              print("NOTE: FIREBASE_MEASUREMENT_ID is not set; Analytics will stay disabled.")
+
+          with open("_site/assets/js/firebase-config.js", "w", encoding="utf-8") as fh:
+              fh.write("export const firebaseConfig = " + json.dumps(config, indent=2) + ";\n")
+          print("Generated _site/assets/js/firebase-config.js successfully.")
           PY
-      - name: Validate JavaScript syntax
-        run: |
-          node --input-type=module --check < assets/js/portal.js
-          node --check functions/index.js
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: Setup Node.js for syntax verification
+        uses: actions/setup-node@v4
         with:
-          path: .
+          node-version: "22"
+
+      - name: Check ES module syntax
+        run: |
+          for f in _site/assets/js/*.js; do
+            echo "Checking $f"
+            node --input-type=module --check < "$f"
+          done
+          python3 -m json.tool _site/data/questions.sample.json > /dev/null
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
   deploy:
     needs: build
     environment:
@@ -45,5 +102,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - id: deployment
+      - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
