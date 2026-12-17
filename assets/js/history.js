@@ -2,7 +2,7 @@
  * Student attempt history page (history.html).
  * Lists all submitted and in-progress attempts with score splits and lazy rank lookup.
  */
-import { getExamLeaderboard, listUserAttempts } from "./db.js?v=20261217-best-attempts-v2";
+import { getExamLeaderboard, listUserAttempts } from "./db.js?v=20261217-best-attempts-v3";
 import { performSignOut, watchAuth } from "./guard.js";
 import { sessionCacheGet } from "./state.js";
 import { createEmptyState, renderHeader } from "./ui.js";
