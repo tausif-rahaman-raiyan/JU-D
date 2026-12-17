@@ -14,7 +14,7 @@ import {
   getExamLeaderboard,
   getExamQuestions,
   saveAttemptGradeOnce,
-} from "./db.js?v=20261217-retakes";
+} from "./db.js?v=20261217-best-attempts";
 import { buildLeaderboardPayload, gradeAttempt, hasScoreMismatch } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import {
@@ -37,7 +37,7 @@ import {
   formatMilli,
   getGradeLabel,
   isValidDocId,
-} from "./utils.js?v=20261217-retakes";
+} from "./utils.js?v=20261217-global-12h";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -278,7 +278,7 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
         } else {
           await saveAttemptGradeOnce(examId, targetUid, grade, attempt.id);
           try {
-            await createLeaderboardEntryOnce(examId, targetUid, lbPayload);
+            await createLeaderboardEntryOnce(examId, targetUid, lbPayload, attempt.id)
           } catch {
             // Ignore duplicate leaderboard entries; the attempt grade is already saved.
           }
@@ -611,9 +611,9 @@ async function boot({ user, isAdmin }) {
             style: { width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", textAlign: "left", padding: "14px 16px" },
             onClick: () => location.replace("./result.html?exam=" + encodeURIComponent(examId) + (requestedUid ? "&uid=" + encodeURIComponent(targetUid) : "") + "&attempt=" + encodeURIComponent(record.id)),
           },
-            el("span", { style: { display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "10px", minWidth: "0" } },
+            el("span", { class: "attempt-choice-label", style: { display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: "18px", rowGap: "6px", minWidth: "0" } },
               el("strong", { text: `Attempt ${records.length - index}` }),
-              el("span", { class: "text-xs muted", style: { marginLeft: "8px" }, text: date })
+              el("span", { class: "text-xs muted attempt-choice-date", style: { display: "inline-block", marginInlineStart: "14px" }, text: date })
             ),
             el("span", { class: "mono text-xs", style: { whiteSpace: "nowrap" }, text: score })
           );
