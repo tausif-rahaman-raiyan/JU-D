@@ -94,7 +94,7 @@ function createBlankEditor() {
     shuffleOptions: true,
     status: "draft",
     instructions: "",
-    inputMode: "upload", // upload | paste | manual
+    inputMode: "paste", // paste | upload | manual
     pasteText: "",
     manualPage: 1,
     manualPageSize: 20,
@@ -457,7 +457,7 @@ function openGitHubFilePickerModal() {
   };
 
   const loadFiles = async () => {
-    searchInput.hidden = true;
+    if (searchInput) searchInput.hidden = true;
     listHost.replaceChildren(
       el(
         "div",
@@ -468,7 +468,7 @@ function openGitHubFilePickerModal() {
     );
     try {
       files = await listRepoExamFiles(state.user);
-      searchInput.hidden = files.length === 0;
+      if (searchInput) searchInput.hidden = files.length === 0;
       drawList();
     } catch (err) {
       const hint = !isGitHubReady() && getGitHubState().mode === "static"
@@ -1108,7 +1108,7 @@ function renderEditor() {
         ? `Exam ID: ${previewId}`
         : "Optional custom ID; leave blank to auto-generate.";
     }
-    repoInfoBanner.hidden = !isRepo;
+    if (repoInfoBanner) repoInfoBanner.hidden = !isRepo;
     if (!isRepo) return;
 
     const makeTextWrap = (iconName, message) =>
@@ -1549,8 +1549,8 @@ function renderEditor() {
     "div",
     { class: "chip-group", role: "group", "aria-label": "Question input mode" },
     ...[
-      { key: "upload", label: "Upload JSON" },
       { key: "paste", label: "Paste JSON" },
+      { key: "upload", label: "Upload JSON" },
       { key: "manual", label: `Manual Editor (${ed.questions.length})` },
     ].map((m) =>
       el("button", {
@@ -1564,7 +1564,7 @@ function renderEditor() {
             ed.pasteText = JSON.stringify({ questions: ed.questions }, null, 2);
           }
           modeChips.querySelectorAll(".chip").forEach((c, idx) => {
-            c.setAttribute("aria-pressed", String(["upload", "paste", "manual"][idx] === m.key));
+            c.setAttribute("aria-pressed", String(["paste", "upload", "manual"][idx] === m.key));
           });
           renderInputMode();
         },
@@ -1770,34 +1770,6 @@ function renderEditor() {
         })
       )
     ),
-    el(
-      "div",
-      { class: "form-grid" },
-      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Exam title *" }), titleInput),
-      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Description" }), descInput),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Question storage" }), sourceSel),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Exam ID / filename" }), customIdInput, customIdHint)
-    ),
-    repoInfoBanner,
-    el(
-      "div",
-      { class: "form-grid-3" },
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Subject *" }), subjectSel),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Duration (min) *" }), durationInput),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Status" }), statusSel),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Total questions (auto)" }), totalQReadout),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Expected count (optional)" }), expectedInput),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Total marks (auto)" }), totalMarksReadout),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Marks per question *" }), mpqInput),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Negative marking" }), negInput),
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "Start window (optional)" }), startInput)
-    ),
-    el(
-      "div",
-      { class: "form-grid" },
-      el("div", { class: "field" }, el("label", { class: "field-label", text: "End window (optional)" }), endInput),
-      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Instructions (one per line)" }), instrInput)
-    ),
     el("hr", { class: "section-divider" }),
     el(
       "div",
@@ -1873,6 +1845,34 @@ function renderEditor() {
     modeHost,
     validationHost,
     previewHost,
+    el(
+      "div",
+      { class: "form-grid" },
+      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Exam title *" }), titleInput),
+      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Description" }), descInput),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Question storage" }), sourceSel),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Exam ID / filename" }), customIdInput, customIdHint)
+    ),
+    repoInfoBanner,
+    el(
+      "div",
+      { class: "form-grid-3" },
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Subject *" }), subjectSel),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Duration (min) *" }), durationInput),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Status" }), statusSel),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Total questions (auto)" }), totalQReadout),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Expected count (optional)" }), expectedInput),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Total marks (auto)" }), totalMarksReadout),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Marks per question *" }), mpqInput),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Negative marking" }), negInput),
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "Start window (optional)" }), startInput)
+    ),
+    el(
+      "div",
+      { class: "form-grid" },
+      el("div", { class: "field" }, el("label", { class: "field-label", text: "End window (optional)" }), endInput),
+      el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Instructions (one per line)" }), instrInput)
+    ),
     el("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "8px" } }, saveBtn)
   );
 
