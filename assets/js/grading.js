@@ -77,8 +77,6 @@ export function buildLeaderboardPayload(attempt, grade, photoURL = null) {
   return {
     uid: attempt.uid,
     examId: attempt.examId,
-    attemptId: attempt.id || null,
-    attemptNo: Math.max(1, Number(attempt.attemptNo) || 1),
     name: attempt.name || "Student",
     photoURL: photoURL || null,
     examMarksMilli: grade.examMarksMilli,
