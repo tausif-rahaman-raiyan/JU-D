@@ -33,7 +33,8 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --input-type=module --check < assets/js/portal.js
-          node --check functions/index.js\n      - uses: actions/configure-pages@v5
+          node --check functions/index.js
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
