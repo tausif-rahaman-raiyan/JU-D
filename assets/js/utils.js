@@ -342,12 +342,9 @@ export function formatDateTime(ts) {
   const ms = toMillis(ts);
   if (!ms) return "—";
   try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(ms));
+    return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ms));
   } catch {
-    return new Date(ms).toLocaleString();
+    return new Date(ms).toLocaleString("en-GB", { hour12: true });
   }
 }
 
