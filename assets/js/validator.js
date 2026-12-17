@@ -140,16 +140,42 @@ export function validateQuestions(input, opts = {}) {
       }
     }
 
+    // Backward compatible: image may be null/string (legacy) or an array of image URLs (new extractor format).
     let image = null;
-    if (raw.image !== undefined && raw.image !== null && String(raw.image).trim() !== "") {
-      if (typeof raw.image !== "string") {
-        rowErrors.push(`Question #${num}: "image" must be a URL string.`);
+    let images = [];
+    const rawImages = Array.isArray(raw.image) ? raw.image : raw.image ? [raw.image] : [];
+    for (const candidate of rawImages) {
+      if (typeof candidate !== "string") {
+        rowErrors.push(`Question #${num}: every "image" entry must be a URL string.`);
+        continue;
+      }
+      const safe = sanitizeHttpUrl(candidate);
+      if (!safe) {
+        rowErrors.push(`Question #${num}: "image" entries must be valid http:// or https:// URLs (max ${LIMITS.MAX_URL} chars).`);
+      } else if (!images.includes(safe)) {
+        images.push(safe);
+      }
+    }
+    image = images[0] || null;
+    images = images.slice(1);
+
+    // Optional images attached to individual options: { A: [url], B: [url], ... }.
+    const optionImages = { A: [], B: [], C: [], D: [] };
+    if (raw.optionImages !== undefined && raw.optionImages !== null) {
+      if (!raw.optionImages || typeof raw.optionImages !== "object" || Array.isArray(raw.optionImages)) {
+        rowErrors.push(`Question #${num}: "optionImages" must be an object keyed by A, B, C, and D.`);
       } else {
-        const safe = sanitizeHttpUrl(raw.image);
-        if (!safe) {
-          rowErrors.push(`Question #${num}: "image" must be a valid http:// or https:// URL (max ${LIMITS.MAX_URL} chars).`);
-        } else {
-          image = safe;
+        for (const key of OPTION_KEYS) {
+          const entries = Array.isArray(raw.optionImages[key])
+            ? raw.optionImages[key]
+            : raw.optionImages[key] ? [raw.optionImages[key]] : [];
+          for (const candidate of entries) {
+            if (typeof candidate !== "string" || !sanitizeHttpUrl(candidate)) {
+              rowErrors.push(`Question #${num}: optionImages.${key} must contain valid http:// or https:// URLs.`);
+            } else if (!optionImages[key].includes(sanitizeHttpUrl(candidate))) {
+              optionImages[key].push(sanitizeHttpUrl(candidate));
+            }
+          }
         }
       }
     }
@@ -176,6 +202,8 @@ export function validateQuestions(input, opts = {}) {
         answer,
         explanation,
         image,
+        images,
+        optionImages,
         subject,
       });
     }
