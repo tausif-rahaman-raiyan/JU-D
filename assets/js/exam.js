@@ -15,6 +15,7 @@ import {
   getCachedExam,
   getExam,
   getExamKeys,
+  ensureSubmittedExamKeyAccess,
   getExamQuestions,
   prefetchRepoQuestions,
   saveAttemptGradeOnce,
@@ -22,7 +23,7 @@ import {
   saveStudentGpa,
   submitAttempt,
   syncServerClockOnResume,
-} from "./db.js?v=20261217-retakes";
+} from "./db.js?v=20261217-submitted-key-marker-v1";
 import { buildLeaderboardPayload, gradeAttempt } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import { createQuestionPalette } from "./palette.js";
@@ -883,6 +884,7 @@ async function handleSubmit(autoSubmitted = false) {
     submittedAt: new Date(),
   };
   try {
+    await ensureSubmittedExamKeyAccess(state.examId, state.user.uid, state.attempt.id);
     const keys = await getExamKeys(state.examId);
     if (!(keys instanceof Map) || keys.size === 0) {
       throw new Error("No answer key was found for this exam. The submission is saved; grading will retry on the result page.");
