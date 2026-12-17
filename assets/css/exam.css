@@ -821,3 +821,35 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+
+/* Exam room refinements: keep the timer visible and optimize small screens. */
+.exam-header {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+}
+.exam-progress-strip {
+  position: relative;
+}
+@media (max-width: 640px) {
+  .exam-header-inner {
+    min-height: 54px;
+    gap: 8px;
+    padding-block: 6px;
+  }
+  .exam-header-left { gap: 7px; flex: 1 1 auto; }
+  .exam-header-title { font-size: var(--text-sm); max-width: 32vw; }
+  .exam-header-right { gap: 6px; }
+  .save-status { display: none; }
+  .exam-timer { font-size: 0.95rem; padding: 5px 8px; gap: 4px; }
+  .exam-timer svg { width: 15px; height: 15px; }
+  .exam-header-right > .btn-danger { padding-inline: 9px; min-height: 36px; }
+  .question-paper .question-card { padding: 14px; border-radius: 12px; }
+  .question-paper .question-text { font-size: calc(1rem * var(--exam-font-scale)); line-height: 1.6; }
+  .question-paper .option-btn { min-height: 48px; padding: 10px 11px; gap: 9px; }
+  .exam-layout { gap: 12px; padding-top: 12px; }
+  .paper-toolbar { align-items: flex-start; }
+  .chip-group { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+}
+.site-footer { display: none !important; }
