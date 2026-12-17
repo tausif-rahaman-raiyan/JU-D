@@ -7,7 +7,7 @@
     "durationMinutes": 50,
     "totalQuestions": 80,
     "marksPerQuestion": 1.125,
-    "negativeMarking": 0.2,
+    "negativeMarking": 0.25,
     "shuffleQuestions": false,
     "shuffleOptions": false,
     "instructions": [
