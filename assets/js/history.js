@@ -2,7 +2,7 @@
  * Student attempt history page (history.html).
  * Lists all submitted and in-progress attempts with score splits and lazy rank lookup.
  */
-import { getExamLeaderboard, listUserAttempts } from "./db.js";
+import { getExamLeaderboard, listUserAttempts } from "./db.js?v=20261217-best-attempts";
 import { performSignOut, watchAuth } from "./guard.js";
 import { sessionCacheGet } from "./state.js";
 import { createEmptyState, renderHeader } from "./ui.js";
@@ -14,7 +14,7 @@ import {
   formatDuration,
   formatError,
   formatMilli,
-} from "./utils.js";
+} from "./utils.js?v=20261217-global-12h";
 
 function renderSkeletons(container) {
   const rows = [];
