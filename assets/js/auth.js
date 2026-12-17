@@ -479,14 +479,14 @@ function renderSubjectChips() {
 
 function isPreviousYearQuestion(exam) {
   const text = `${exam.title || ""} ${exam.id || ""} ${exam.description || ""} ${exam.category || ""} ${exam.type || ""}`.toLowerCase();
-  return /previous[\\s_-]*year|past[\\s_-]*year|past[\\s_-]*paper|previous[\\s_-]*question|\\bpyq\\b/.test(text);
+  return /previous[\s_-]*year|past[\s_-]*year|past[\s_-]*paper|previous[\s_-]*question|\bpyq\b/.test(text);
 }
 
 function getExamSeasonYear(exam) {
   const text = `${exam.title || ""} ${exam.id || ""} ${exam.description || ""}`;
-  const range = text.match(/\\b(20\\d{2})\\s*[-/–—]\\s*(?:20)?(\\d{2})\\b/);
+  const range = text.match(/\b(20\d{2})\s*[-/–—]\s*(?:20)?(\d{2})\b/);
   if (range) return Number(range[1]);
-  const years = [...text.matchAll(/\\b20\\d{2}\\b/g)].map((m) => Number(m[0]));
+  const years = [...text.matchAll(/\b20\d{2}\b/g)].map((m) => Number(m[0]));
   return years.length ? Math.max(...years) : 0;
 }
 
@@ -499,9 +499,9 @@ function compareExamSerial(a, b) {
   }
   const serial = (exam) => {
     const title = String(exam.title || "");
-    const model = title.match(/model\\s*test\\s*[-#:]?\\s*(\\d+)/i);
+    const model = title.match(/model\s*test\s*[-#:]?\s*(\d+)/i);
     if (model) return Number(model[1]);
-    const trailing = title.match(/(\\d+)\\s*$/);
+    const trailing = title.match(/(\d+)\s*$/);
     return trailing ? Number(trailing[1]) : Number.MAX_SAFE_INTEGER;
   };
   const serialDiff = serial(a) - serial(b);
