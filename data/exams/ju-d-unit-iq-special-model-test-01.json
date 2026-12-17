@@ -7,12 +7,12 @@
     "durationMinutes": 50,
     "totalQuestions": 80,
     "marksPerQuestion": 1.125,
-    "negativeMarking": 0.25,
-    "shuffleQuestions": true,
-    "shuffleOptions": true,
+    "negativeMarking": 0.2,
+    "shuffleQuestions": false,
+    "shuffleOptions": false,
     "instructions": [
       "Each correct answer awards 1.125 marks.",
-      "Each wrong answer deducts 0.25 marks.",
+      "Each wrong answer deducts 0.20 marks.",
       "Skipped questions carry 0 marks.",
       "Total marks: 90.",
       "Read every question carefully before answering."
