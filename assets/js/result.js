@@ -278,7 +278,28 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
         } else {
           await saveAttemptGradeOnce(examId, targetUid, grade, attempt.id);
           try {
-            await createLeaderboardEntryOnce(examId, targetUid, lbPayload, attempt.id)
+            const history = await listUserAttempts(targetUid).catch(() => []);
+            const scoredAttempts = (Array.isArray(history) ? history : [])
+              .filter((item) => item.examId === examId && item.status === "submitted" && typeof item.totalScoreMilli === "number");
+            if (!scoredAttempts.some((item) => item.id === attempt.id)) {
+              scoredAttempts.push({ ...attempt, ...grade, status: "submitted" });
+            }
+            scoredAttempts.sort((x, y) => Number(y.totalScoreMilli || 0) - Number(x.totalScoreMilli || 0) ||
+              Number(x.timeTakenSeconds || 0) - Number(y.timeTakenSeconds || 0));
+            const bestAttempt = scoredAttempts[0] || { ...attempt, ...grade };
+            const bestGrade = {
+              examMarksMilli: bestAttempt.examMarksMilli,
+              totalMarksMilli: bestAttempt.totalMarksMilli,
+              gpaMarksMilli: bestAttempt.gpaMarksMilli,
+              totalScoreMilli: bestAttempt.totalScoreMilli,
+              maxTotalMilli: bestAttempt.maxTotalMilli,
+              correct: bestAttempt.correct,
+              wrong: bestAttempt.wrong,
+              skipped: bestAttempt.skipped,
+            };
+            const bestPayload = buildLeaderboardPayload(bestAttempt, bestGrade, targetUid === user.uid ? user.photoURL : null);
+            bestPayload.attemptCount = Math.max(1, scoredAttempts.length);
+            await createLeaderboardEntryOnce(examId, targetUid, bestPayload, attempt.id);
           } catch {
             // Ignore duplicate leaderboard entries; the attempt grade is already saved.
           }
