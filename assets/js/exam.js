@@ -867,40 +867,8 @@ async function handleSubmit(autoSubmitted = false) {
   cleanupSession();
   try { localStorage.removeItem(`jud_draft_${state.attempt.id}`); } catch { /* ignore */ }
 
-  // Attempt immediate grading; if anything fails (e.g. offline), result.html completes it.
-  try {
-    const keys = await getExamKeys(state.examId);
-    const mergedAttempt = {
-      ...state.attempt,
-      ...payload,
-      status: "submitted",
-      submittedAt: new Date(),
-    };
-    const grade = gradeAttempt({
-      attempt: mergedAttempt,
-      questions: state.questions,
-      keys,
-      exam: state.exam,
-    });
-    const lbPayload = buildLeaderboardPayload(mergedAttempt, grade, state.user.photoURL);
-    if (state.isAdmin) {
-      await adminSaveVerifiedGrade(state.examId, state.user.uid, { ...grade, verified: true }, lbPayload);
-    } else {
-      await saveAttemptGradeOnce(state.examId, state.user.uid, grade);
-      try {
-        await createLeaderboardEntryOnce(state.examId, state.user.uid, lbPayload);
-      } catch {
-        // Ignore if entry already exists; result.html or admin verification handles consistency.
-      }
-    }
-    try {
-      localStorage.removeItem(`jud_pending_grade_${state.attempt.id}`);
-    } catch {
-      // ignore
-    }
-  } catch {
-    // result.html will finish grading automatically with retry UI.
-  }
+  // Do not wait for answer-key reads or grade writes here. The result page
+  // calculates locally first and persists the grade in the background.
 
   location.replace(`./result.html?exam=${encodeURIComponent(state.examId)}`);
 }
