@@ -1016,16 +1016,16 @@ function wireRunnerControls() {
   document.querySelectorAll("[data-paper-filter]").forEach((btn) => {
     btn.onclick = () => applyPaperFilter(btn.getAttribute("data-paper-filter") || "all");
   });
-  $("showAllQuestionsBtn").onclick = () => applyPaperFilter("all");
-  $("backToTopBtn").onclick = () => {
+  $("showAllQuestionsBtn")?.addEventListener("click", () => applyPaperFilter("all"));
+  $("backToTopBtn")?.addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  };
-  $("headerSubmitBtn").onclick = () => openSubmitConfirm();
-  $("footerSubmitBtn").onclick = () => openSubmitConfirm();
-  $("openPaletteBtn").onclick = () => setMobilePaletteOpen(true);
-  $("closePaletteBtn").onclick = () => setMobilePaletteOpen(false);
-  $("paletteScrim").onclick = () => setMobilePaletteOpen(false);
-  $("examBackLink").onclick = async (e) => {
+  });
+  $("headerSubmitBtn")?.addEventListener("click", () => openSubmitConfirm());
+  $("footerSubmitBtn")?.addEventListener("click", () => openSubmitConfirm());
+  $("openPaletteBtn")?.addEventListener("click", () => setMobilePaletteOpen(true));
+  $("closePaletteBtn")?.addEventListener("click", () => setMobilePaletteOpen(false));
+  $("paletteScrim")?.addEventListener("click", () => setMobilePaletteOpen(false));
+  $("examBackLink")?.addEventListener("click", async (e) => {
     if (!state.running || state.submitting) return;
     e.preventDefault();
     const ok = await confirmModal({
@@ -1039,7 +1039,7 @@ function wireRunnerControls() {
       window.removeEventListener("beforeunload", onBeforeUnload);
       location.href = "./index.html";
     }
-  };
+  });
 }
 
 function enterRunner(attempt) {
