@@ -37,7 +37,7 @@ import {
   formatMilli,
   getGradeLabel,
   isValidDocId,
-} from "./utils.js?v=20261217-global-12h";
+} from "./utils.js?v=20261217-uppercase-am-pm";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
