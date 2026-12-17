@@ -273,7 +273,8 @@ async function syncLeaderboardFromHistory(attempt, targetUid, user) {
   const payload = buildLeaderboardPayload(best, grade, targetUid === user.uid ? user.photoURL : null);
   payload.attemptCount = Math.max(1, submitted.length);
   payload.bestAttemptNumber = bestNumber;
-  const latest = chronological[chronological.length - 1] || attempt;
+  const gradedChronological = chronological.filter((item) => typeof item.totalScoreMilli === "number" && item.gradedAt);
+  const latest = gradedChronological[gradedChronological.length - 1] || attempt;
   await createLeaderboardEntryOnce(attempt.examId, targetUid, payload, latest.id || attempt.id, best.id || attempt.id);
 }
 
