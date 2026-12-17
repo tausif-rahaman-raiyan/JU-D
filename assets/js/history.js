@@ -14,7 +14,7 @@ import {
   formatDuration,
   formatError,
   formatMilli,
-} from "./utils.js?v=20261217-global-12h";
+} from "./utils.js?v=20261217-uppercase-am-pm";
 
 function renderSkeletons(container) {
   const rows = [];
