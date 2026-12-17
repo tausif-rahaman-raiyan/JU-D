@@ -1,7 +1,7 @@
 /**
  * Pure integer milli-mark grading engine.
  * Computes exact scores without floating-point drift (1.125 = 1125 milli-marks),
- * builds permanent questionsSnapshot entries for review even after exam edits/deletes,
+ * stores compact score summaries without duplicating question text,
  * and supports admin score recalculation & mismatch detection.
  */
 import { LIMITS, OPTION_KEYS, getExamMarks } from "./utils.js";
