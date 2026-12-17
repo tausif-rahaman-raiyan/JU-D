@@ -1244,7 +1244,7 @@ export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId =
       maxTotalMilli: best.maxTotalMilli, correct: best.correct, wrong: best.wrong,
       skipped: best.skipped, timeTakenSeconds: best.timeTakenSeconds,
       verified: Boolean(best.verified), submittedAt: toFirestoreTimestamp(best.submittedAt),
-      gradedAt: serverTimestamp(), attemptCount: Number(previous?.attemptCount || 0) + 1,
+      gradedAt: serverTimestamp(), attemptCount: previous ? Number(previous.attemptCount || 1) + 1 : 1,
       bestAttemptId: better ? attemptId : (previous.bestAttemptId || `${examId}_${uid}`),
       lastAttemptId: attemptId,
     });
