@@ -1,0 +1,2 @@
+// Copy to firebase-config.js for local development. Firebase web config is public by design.
+export const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",storageBucket:"YOUR_PROJECT.appspot.com",messagingSenderId:"YOUR_SENDER",appId:"YOUR_APP"};

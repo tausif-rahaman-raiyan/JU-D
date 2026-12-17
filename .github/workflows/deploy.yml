@@ -1,60 +1,45 @@
-name: Build and deploy Online Exam to GitHub Pages
-
+name: Deploy Firebase exam portal
 on:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/deploy.yml'
-      - 'index.html'
-      - 'admin.html'
-      - 'style.css'
-      - 'script.js'
-      - 'config.js'
-      - 'questions.json'
-      - 'worker/**'
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Validate static site files
+      - uses: actions/checkout@v4
+      - name: Generate Firebase config
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
         run: |
-          test -f index.html
-          test -f admin.html
-          test -f config.js
-          test -f script.js
-          test -f style.css
-          test -f questions.json
-          python -m json.tool questions.json > /dev/null
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+          python - <<'PY'
+          import json,os
+          n=['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId']
+          k=['FIREBASE_API_KEY','FIREBASE_AUTH_DOMAIN','FIREBASE_PROJECT_ID','FIREBASE_STORAGE_BUCKET','FIREBASE_MESSAGING_SENDER_ID','FIREBASE_APP_ID','FIREBASE_MEASUREMENT_ID']
+          c={a:os.environ.get(b,'') for a,b in zip(n,k)}
+          if not all(c.values()): raise SystemExit('Missing Firebase Actions secrets')
+          open('assets/js/firebase-config.js','w').write('export const firebaseConfig = '+json.dumps(c)+';')
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: .
-
   deploy:
+    needs: build
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
