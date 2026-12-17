@@ -23,7 +23,7 @@ import {
   saveStudentGpa,
   submitAttempt,
   syncServerClockOnResume,
-} from "./db.js?v=20261217-submitted-key-marker-v1";
+} from "./db.js?v=20261217-submitted-key-marker-v2";
 import { buildLeaderboardPayload, gradeAttempt } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import { createQuestionPalette } from "./palette.js";
