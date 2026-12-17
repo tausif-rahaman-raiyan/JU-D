@@ -63,6 +63,7 @@ let examsUnsub = null;
 let allPublishedExams = [];
 let attemptsByExam = new Map();
 let activeSubject = "All";
+let activePreviousYearFilter = false;
 let searchTerm = "";
 let gpaPrompted = false;
 let profileLoaded = false;
@@ -447,19 +448,28 @@ function renderGpaSummary() {
 
 function renderSubjectChips() {
   const wrap = $("subjectChips");
-  const all = ["All", ...SUBJECTS];
+  const filters = [
+    { label: "All", type: "all" },
+    { label: "Previous year question", type: "previous" },
+    ...SUBJECTS.map((label) => ({ label, type: "subject" })),
+  ];
   wrap.replaceChildren(
-    ...all.map((sub) =>
+    ...filters.map((filter) =>
       el("button", {
         type: "button",
         class: "chip",
-        "aria-pressed": String(sub === activeSubject),
-        text: sub,
+        "aria-pressed": String(
+          filter.type === "all"
+            ? activeSubject === "All" && !activePreviousYearFilter
+            : filter.type === "previous"
+              ? activePreviousYearFilter
+              : !activePreviousYearFilter && activeSubject === filter.label
+        ),
+        text: filter.label,
         onClick: () => {
-          activeSubject = sub;
-          wrap.querySelectorAll(".chip").forEach((c, idx) => {
-            c.setAttribute("aria-pressed", String(all[idx] === activeSubject));
-          });
+          activePreviousYearFilter = filter.type === "previous";
+          activeSubject = filter.type === "subject" ? filter.label : "All";
+          renderSubjectChips();
           renderExamCards();
         },
       })
@@ -467,10 +477,43 @@ function renderSubjectChips() {
   );
 }
 
+function isPreviousYearQuestion(exam) {
+  const text = `${exam.title || ""} ${exam.id || ""} ${exam.description || ""} ${exam.category || ""} ${exam.type || ""}`.toLowerCase();
+  return /previous[\\s_-]*year|past[\\s_-]*year|past[\\s_-]*paper|previous[\\s_-]*question|\\bpyq\\b/.test(text);
+}
+
+function getExamSeasonYear(exam) {
+  const text = `${exam.title || ""} ${exam.id || ""} ${exam.description || ""}`;
+  const range = text.match(/\\b(20\\d{2})\\s*[-/–—]\\s*(?:20)?(\\d{2})\\b/);
+  if (range) return Number(range[1]);
+  const years = [...text.matchAll(/\\b20\\d{2}\\b/g)].map((m) => Number(m[0]));
+  return years.length ? Math.max(...years) : 0;
+}
+
+function compareExamSerial(a, b) {
+  const aPrevious = isPreviousYearQuestion(a);
+  const bPrevious = isPreviousYearQuestion(b);
+  if (aPrevious && bPrevious) {
+    const seasonDiff = getExamSeasonYear(b) - getExamSeasonYear(a);
+    if (seasonDiff) return seasonDiff;
+  }
+  const serial = (exam) => {
+    const title = String(exam.title || "");
+    const model = title.match(/model\\s*test\\s*[-#:]?\\s*(\\d+)/i);
+    if (model) return Number(model[1]);
+    const trailing = title.match(/(\\d+)\\s*$/);
+    return trailing ? Number(trailing[1]) : Number.MAX_SAFE_INTEGER;
+  };
+  const serialDiff = serial(a) - serial(b);
+  if (serialDiff) return serialDiff;
+  return String(a.title || "").localeCompare(String(b.title || ""), undefined, { numeric: true, sensitivity: "base" });
+}
+
 function renderExamCards() {
   const grid = $("examGrid");
   const term = searchTerm.trim().toLowerCase();
   const filtered = allPublishedExams.filter((exam) => {
+    if (activePreviousYearFilter && !isPreviousYearQuestion(exam)) return false;
     if (activeSubject !== "All" && exam.subject !== activeSubject) return false;
     if (term) {
       const hay = `${exam.title || ""} ${exam.subject || ""} ${exam.description || ""}`.toLowerCase();
@@ -479,17 +522,19 @@ function renderExamCards() {
     return true;
   });
 
+  filtered.sort(compareExamSerial);
   $("examCountLabel").textContent = `${filtered.length} of ${allPublishedExams.length} published`;
 
   if (!filtered.length) {
     const clearBtn =
-      activeSubject !== "All" || term
+      activeSubject !== "All" || activePreviousYearFilter || term
         ? el("button", {
             type: "button",
             class: "btn btn-secondary btn-sm mt-2",
             text: "Clear filters",
             onClick: () => {
               activeSubject = "All";
+              activePreviousYearFilter = false;
               searchTerm = "";
               $("examSearch").value = "";
               renderSubjectChips();
@@ -544,10 +589,7 @@ function renderExamCards() {
         startButton.disabled = false;
         actionNode = startButton;
       } else if (latestCompleted) {
-        const totalText = typeof latestCompleted.totalScoreMilli === "number"
-          ? `${formatMilli(latestCompleted.totalScoreMilli, 2)} / ${formatMilli(latestCompleted.maxTotalMilli || marks.maxTotalMilli)}`
-          : "Pending grade";
-        statusNode = el("span", { class: "chip-static chip-success", text: `Attempt ${completedAttemptNumber || 1} · Completed · ${totalText}` });
+        statusNode = null;
         const viewButton = el("a", { class: "btn btn-secondary btn-sm", href: `./result.html?exam=${encodeURIComponent(exam.id)}&attempt=${encodeURIComponent(latestCompleted.id)}`, text: "View result" });
         actionNode = el("div", { class: "exam-card-actions", style: { display: "inline-flex", flexDirection: "row", flexWrap: "nowrap", alignItems: "center", justifyContent: "flex-end", gap: "10px", whiteSpace: "nowrap", flexShrink: "0" } }, viewButton, startButton);
       } else {
@@ -575,7 +617,7 @@ function renderExamCards() {
           el("span", { "aria-hidden": "true", text: "|" }),
           el("span", { text: `${exam.durationMinutes || LIMITS.DEFAULT_DURATION_MIN} min` })
         ),
-        el("div", { class: "exam-card-foot", style: { display: "flex", flexWrap: "nowrap", alignItems: "center", justifyContent: "space-between", gap: "12px" } }, statusNode, actionNode)
+        el("div", { class: "exam-card-foot", style: { display: "flex", flexWrap: "nowrap", alignItems: "center", justifyContent: latestCompleted ? "flex-end" : "space-between", gap: "12px" } }, statusNode, actionNode)
       );
     })
   );
