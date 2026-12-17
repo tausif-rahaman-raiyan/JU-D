@@ -512,55 +512,41 @@ function renderExamCards() {
   grid.replaceChildren(
     ...filtered.map((exam) => {
       const marks = getExamMarks(exam);
-      const attempt = attemptsByExam.get(exam.id);
+      const attempts = attemptsByExam.get(exam.id) || [];
+      const activeAttempt = attempts.find((item) => item.status === "in_progress");
+      const completedAttempts = attempts.filter((item) => item.status === "submitted");
+      const latestCompleted = completedAttempts[0] || null;
       const win = getExamWindowState(exam);
 
       let statusNode;
       let actionNode;
+      const startButton = el("button", {
+        type: "button",
+        class: "btn btn-primary btn-sm",
+        disabled: !win.open || Boolean(activeAttempt),
+        text: activeAttempt ? "Resume" : "Start exam",
+        onClick: async () => {
+          if (!authVerified) { location.href = `./exam.html?exam=${encodeURIComponent(exam.id)}`; return; }
+          if (!profileLoaded && activeProfilePromise) await activeProfilePromise;
+          if (profileLoaded && !hasValidGpa(currentProfile) && !currentIsAdmin) { promptGpa(true); return; }
+          location.href = `./exam.html?exam=${encodeURIComponent(exam.id)}`;
+        },
+      });
 
-      if (attempt?.status === "submitted") {
-        const totalText =
-          typeof attempt.totalScoreMilli === "number"
-            ? `${formatMilli(attempt.totalScoreMilli, 2)} / ${formatMilli(attempt.maxTotalMilli || marks.maxTotalMilli)}`
-            : "Pending grade";
-        statusNode = el("span", { class: "chip-static chip-success", text: `Completed · ${totalText}` });
-        actionNode = el("a", {
-          class: "btn btn-secondary btn-sm",
-          href: `./result.html?exam=${encodeURIComponent(exam.id)}`,
-          text: "View result",
-        });
-      } else if (attempt?.status === "in_progress") {
+      if (activeAttempt) {
         statusNode = el("span", { class: "chip-static chip-warning", text: "In progress" });
-        actionNode = el("a", {
-          class: "btn btn-primary btn-sm",
-          href: `./exam.html?exam=${encodeURIComponent(exam.id)}`,
-          text: "Resume",
-        });
+        startButton.disabled = false;
+        actionNode = startButton;
+      } else if (latestCompleted) {
+        const totalText = typeof latestCompleted.totalScoreMilli === "number"
+          ? `${formatMilli(latestCompleted.totalScoreMilli, 2)} / ${formatMilli(latestCompleted.maxTotalMilli || marks.maxTotalMilli)}`
+          : "Pending grade";
+        statusNode = el("span", { class: "chip-static chip-success", text: `Completed · ${totalText}` });
+        const viewButton = el("a", { class: "btn btn-secondary btn-sm", href: `./result.html?exam=${encodeURIComponent(exam.id)}`, text: "View result" });
+        actionNode = el("div", { class: "row-wrap", style: { gap: "8px" } }, viewButton, startButton);
       } else {
-        statusNode = el("span", {
-          class: win.open ? "chip-static" : "chip-static chip-warning",
-          text: win.open ? "Not attempted" : win.state === "upcoming" ? "Upcoming" : "Closed",
-        });
-        actionNode = el("button", {
-          type: "button",
-          class: "btn btn-primary btn-sm",
-          disabled: !win.open,
-          text: "Start exam",
-          onClick: async () => {
-            if (!authVerified) {
-              location.href = `./exam.html?exam=${encodeURIComponent(exam.id)}`;
-              return;
-            }
-            if (!profileLoaded && activeProfilePromise) {
-              await activeProfilePromise;
-            }
-            if (profileLoaded && !hasValidGpa(currentProfile) && !currentIsAdmin) {
-              promptGpa(true);
-              return;
-            }
-            location.href = `./exam.html?exam=${encodeURIComponent(exam.id)}`;
-          },
-        });
+        statusNode = el("span", { class: win.open ? "chip-static" : "chip-static chip-warning", text: win.open ? "Not attempted" : win.state === "upcoming" ? "Upcoming" : "Closed" });
+        actionNode = startButton;
       }
 
       return el(
@@ -711,7 +697,12 @@ async function mountStudentHome({ user, profile, profilePromise, isAdmin }) {
   // Load user attempts and subscribe to published exams in parallel (no waterfall).
   listUserAttempts(user.uid)
     .then((attempts) => {
-      attemptsByExam = new Map(attempts.map((a) => [a.examId, a]));
+      attemptsByExam = new Map();
+      for (const item of attempts) {
+        const group = attemptsByExam.get(item.examId) || [];
+        group.push(item);
+        attemptsByExam.set(item.examId, group);
+      }
       if (hasExamsLoaded) renderExamCards();
     })
     .catch((err) => {
