@@ -1067,6 +1067,7 @@ function enterRunner(attempt) {
   $("examErrorShell").hidden = true;
   $("examStartShell").hidden = true;
   $("examRunnerShell").hidden = false;
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
   $("examTitle").textContent = state.exam.title;
   document.title = `${state.exam.title} — JU-D Exam Portal`;
