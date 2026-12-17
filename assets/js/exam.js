@@ -22,7 +22,7 @@ import {
   saveStudentGpa,
   submitAttempt,
   syncServerClockOnResume,
-} from "./db.js";
+} from "./db.js?v=20261217-retakes";
 import { buildLeaderboardPayload, gradeAttempt } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import { createQuestionPalette } from "./palette.js";
@@ -54,7 +54,7 @@ import {
   sanitizeCommitSha,
   sanitizeHttpUrl,
   toMillis,
-} from "./utils.js";
+} from "./utils.js?v=20261217-retakes";
 
 // Start downloading repo-hosted questions immediately in parallel with Firebase auth.
 const initialUrlExamId = (new URLSearchParams(location.search).get("exam") || "").trim();
