@@ -342,9 +342,9 @@ export function formatDateTime(ts) {
   const ms = toMillis(ts);
   if (!ms) return "—";
   try {
-    return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ms)).replace(/\\b(am|pm)\\b/gi, (part) => part.toUpperCase());
+    return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ms)).replace(/(am|pm)/gi, (part) => part.toUpperCase());
   } catch {
-    return new Date(ms).toLocaleString("en-GB", { hour12: true }).replace(/\\b(am|pm)\\b/gi, (part) => part.toUpperCase());
+    return new Date(ms).toLocaleString("en-GB", { hour12: true }).replace(/(am|pm)/gi, (part) => part.toUpperCase());
   }
 }
 
