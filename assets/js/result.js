@@ -231,6 +231,8 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
           }
         }
         clearPendingBackup(attempt.id);
+        const syncBanner = $("syncErrorBanner");
+        if (syncBanner) syncBanner.hidden = true;
         return;
       } catch (err) {
         lastErr = err;
@@ -582,7 +584,7 @@ async function boot({ user, isAdmin }) {
           "div",
           { class: "card row", style: { justifyContent: "center", paddingBlock: "48px" } },
           el("div", { class: "spinner", "aria-hidden": "true" }),
-          el("span", { class: "muted", text: "Calculating your score and saving snapshot..." })
+          el("span", { class: "muted", text: "Checking answers and calculating your score..." })
         )
       );
       try {
