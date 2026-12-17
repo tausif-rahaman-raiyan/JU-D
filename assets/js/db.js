@@ -48,7 +48,7 @@ import {
   sanitizeName,
   sanitizeRepoQuestionsPath,
   toMillis,
-} from "./utils.js?v=20261217-retakes";
+} from "./utils.js?v=20261217-global-12h";
 
 const LOGIN_TOUCH_TTL_MS = 10 * 60 * 1000;
 const PROFILE_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -1213,6 +1213,9 @@ export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderbo
     submittedAt: toFirestoreTimestamp(leaderboardPayload.submittedAt),
     verified: true,
     gradedAt: serverTimestamp(),
+    attemptCount: 1,
+    bestAttemptId: attemptId,
+    lastAttemptId: attemptId,
   });
   await fsRun(OperationType.WRITE, `attempts/${attemptId}`, () => batch.commit());
   cacheClear(`user_attempts_${uid}`);
@@ -1223,29 +1226,29 @@ export async function adminSaveVerifiedGrade(examId, uid, gradePayload, leaderbo
 /**
  * Creates the student's one-time leaderboard entry after grading.
  */
-export async function createLeaderboardEntryOnce(examId, uid, entry) {
+export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId = `${examId}_${uid}`) {
   const path = `leaderboard/${examId}/entries/${uid}`;
   const ref = doc(db, "leaderboard", examId, "entries", uid);
-  await fsRun(OperationType.CREATE, path, () =>
-    setDoc(ref, {
-      uid,
-      examId,
-      name: sanitizeName(entry.name),
-      photoURL: sanitizeHttpUrl(entry.photoURL) || null,
-      examMarksMilli: entry.examMarksMilli,
-      totalMarksMilli: entry.totalMarksMilli,
-      gpaMarksMilli: entry.gpaMarksMilli,
-      totalScoreMilli: entry.totalScoreMilli,
-      maxTotalMilli: entry.maxTotalMilli,
-      correct: entry.correct,
-      wrong: entry.wrong,
-      skipped: entry.skipped,
-      timeTakenSeconds: entry.timeTakenSeconds,
-      verified: Boolean(entry.verified),
-      submittedAt: toFirestoreTimestamp(entry.submittedAt),
-      gradedAt: serverTimestamp(),
-    })
-  );
+  await fsRun(OperationType.WRITE, path, () => runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const previous = snap.exists() ? snap.data() : null;
+    const oldScore = previous ? Number(previous.totalScoreMilli || 0) : -1;
+    const newScore = Number(entry.totalScoreMilli || 0);
+    const better = !previous || newScore > oldScore || (newScore === oldScore && Number(entry.timeTakenSeconds || 0) < Number(previous.timeTakenSeconds || Infinity));
+    const best = better ? entry : previous;
+    tx.set(ref, {
+      uid, examId, name: sanitizeName(best.name || entry.name),
+      photoURL: sanitizeHttpUrl(best.photoURL || entry.photoURL) || null,
+      examMarksMilli: best.examMarksMilli, totalMarksMilli: best.totalMarksMilli,
+      gpaMarksMilli: best.gpaMarksMilli, totalScoreMilli: best.totalScoreMilli,
+      maxTotalMilli: best.maxTotalMilli, correct: best.correct, wrong: best.wrong,
+      skipped: best.skipped, timeTakenSeconds: best.timeTakenSeconds,
+      verified: Boolean(best.verified), submittedAt: toFirestoreTimestamp(best.submittedAt),
+      gradedAt: serverTimestamp(), attemptCount: Number(previous?.attemptCount || 0) + 1,
+      bestAttemptId: better ? attemptId : (previous.bestAttemptId || `${examId}_${uid}`),
+      lastAttemptId: attemptId,
+    });
+  }));
   cacheClear(`lb_${examId}`);
 }
 
