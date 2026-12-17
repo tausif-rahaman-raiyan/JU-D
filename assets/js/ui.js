@@ -4,6 +4,7 @@
  * accessible modal with focus trap & ESC, confirm modal, skeletons, empty states,
  * and the mandatory/editable SSC+HSC GPA modal.
  */
+import { updateUserProfile } from "./db.js";
 import {
   $,
   calculateGpaMarks,
@@ -244,6 +245,20 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
       "button",
       {
         type: "button",
+        class: "dropdown-item",
+        role: "menuitem",
+        onClick: () => {
+          dropdown.hidden = true;
+          openEditProfileModal(user, () => renderHeader(container, { user, isAdmin, active, onSignOut }));
+        },
+      },
+      icon("edit", 16),
+      el("span", { text: "Edit profile" })
+    ),
+    el(
+      "button",
+      {
+        type: "button",
         class: "dropdown-item danger",
         role: "menuitem",
         onClick: () => {
@@ -317,6 +332,78 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
       el("div", { class: "header-actions" }, themeBtn, menuWrap)
     )
   );
+}
+
+/**
+ * Profile editor shared by every authenticated page.
+ * @param {any} user
+ * @param {Function} onSaved
+ */
+function openEditProfileModal(user, onSaved) {
+  const currentName = sanitizeName(user?.displayName || user?.email);
+  const currentPhoto = sanitizeHttpUrl(user?.photoURL) || "";
+  const nameInput = el("input", {
+    type: "text", class: "input", maxlength: "120", value: currentName,
+    autocomplete: "name", placeholder: "Your display name",
+  });
+  const photoInput = el("input", {
+    type: "url", class: "input", value: currentPhoto,
+    placeholder: "https://example.com/profile.jpg",
+  });
+  const preview = el(
+    "div", { class: "row profile-preview", style: { alignItems: "center", gap: "12px" } },
+    createAvatar(currentName, currentPhoto),
+    el("strong", { text: currentName })
+  );
+  const syncPreview = () => {
+    const name = sanitizeName(nameInput.value) || "Student";
+    const photo = sanitizeHttpUrl(photoInput.value);
+    preview.replaceChildren(createAvatar(name, photo), el("strong", { text: name }));
+  };
+  nameInput.addEventListener("input", syncPreview);
+  photoInput.addEventListener("input", syncPreview);
+  const content = el(
+    "div", { class: "stack-3" },
+    preview,
+    el("div", { class: "field" },
+      el("label", { class: "field-label", text: "Display name" }), nameInput),
+    el("div", { class: "field" },
+      el("label", { class: "field-label", text: "Profile picture URL" }), photoInput),
+    el("p", { class: "text-xs muted", text: "Use a public HTTPS image URL. Leave it empty to use your initials." })
+  );
+  let modal;
+  const saveBtn = el("button", {
+    type: "button", class: "btn btn-primary", text: "Save profile",
+    onClick: async () => {
+      saveBtn.disabled = true;
+      saveBtn.classList.add("is-loading");
+      try {
+        const result = await updateUserProfile({ name: nameInput.value, photoURL: photoInput.value });
+        toast(
+          result.failedEntries
+            ? `Profile saved. Updated ${result.syncedEntries} leaderboard entries; ${result.failedEntries} could not be synced.`
+            : "Profile and leaderboard updated successfully.",
+          result.failedEntries ? "warning" : "success",
+          5500
+        );
+        modal.close();
+        if (onSaved) onSaved();
+      } catch (err) {
+        toast(formatError(err), "danger", 6000);
+        saveBtn.disabled = false;
+        saveBtn.classList.remove("is-loading");
+      }
+    },
+  });
+  modal = openModal({
+    title: "Edit profile",
+    subtitle: "Your name and picture appear on the leaderboard.",
+    content,
+    actions: [
+      el("button", { type: "button", class: "btn btn-secondary", text: "Cancel", onClick: () => modal.close() }),
+      saveBtn,
+    ],
+  });
 }
 
 /**
