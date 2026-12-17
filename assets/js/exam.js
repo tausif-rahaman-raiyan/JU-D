@@ -1165,7 +1165,10 @@ function showStartGate() {
   }
 
   startBtn.disabled = false;
-  startBtn.onclick = async () => {
+  if (!startBtn) {
+    throw new Error("Exam start button is missing from exam.html (confirmStartBtn). Please refresh the page.");
+  }
+  startBtn.addEventListener("click", async () => {
     setButtonLoading(startBtn, true);
     try {
       if (!state.profile && state.profilePromise) {
@@ -1263,7 +1266,7 @@ function showStartGate() {
       toast(formatError(err), "danger", 6000);
       setButtonLoading(startBtn, false);
     }
-  };
+  });
 }
 
 watchAuth({
