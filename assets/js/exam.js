@@ -1227,8 +1227,8 @@ function showStartGate() {
       const { order, optionMap } = buildAttemptOrder(
         state.questions,
         seed,
-        exam.shuffleQuestions !== false,
-        exam.shuffleOptions !== false
+        false,
+        false
       );
       const created = await createAttemptAtomic({
         exam,
@@ -1279,8 +1279,8 @@ function showStartGate() {
                 const retryOrder = buildAttemptOrder(
                   freshQuestions,
                   retrySeed,
-                  freshExam.shuffleQuestions !== false,
-                  freshExam.shuffleOptions !== false
+                  false,
+                  false
                 );
                 const created = await createAttemptAtomic({
                   exam: freshExam,
