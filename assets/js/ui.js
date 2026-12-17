@@ -942,7 +942,6 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
       text: f.label,
       onClick: () => {
         activeFilter = f.key;
-        renderLimit = 40;
         chipGroup.querySelectorAll(".chip").forEach((c, idx) => {
           c.setAttribute("aria-pressed", String(filters[idx].key === activeFilter));
         });
@@ -954,7 +953,6 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
 
   searchInput.addEventListener("input", () => {
     searchTerm = searchInput.value;
-    renderLimit = 40;
     renderList();
   });
 
