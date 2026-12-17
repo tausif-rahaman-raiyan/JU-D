@@ -759,37 +759,36 @@ function renderExams() {
                   class: "btn btn-danger-soft btn-sm",
                   onClick: async () => {
                     const isRepoExam = exam.questionSource === "repo";
-                    const canAutoDelete = isRepoExam && isGitHubReady();
+                    const githubReady = isGitHubReady();
                     const ok = await confirmModal({
                       title: "Delete this exam?",
                       message: isRepoExam
-                        ? canAutoDelete
-                          ? `Delete "${exam.title}" from Firebase and automatically remove data/exams/${exam.id}.json from GitHub? Existing student attempts keep their saved snapshots and scores.`
-                          : `Delete "${exam.title}" metadata and answer keys from Firebase? Remember to also remove data/exams/${exam.id}.json from your GitHub repository if you no longer need it. Existing student attempts keep their saved snapshots and scores.`
-                        : `Delete "${exam.title}" and its question bank? Existing student attempts keep their saved answers and scores.`,
+                        ? githubReady
+                          ? `Delete "${exam.title}" from Firebase and remove data/exams/${exam.id}.json from GitHub? Existing student attempts keep their saved answers and scores.`
+                          : `GitHub is not connected. Connect GitHub first so this action can remove BOTH the Firebase exam and data/exams/${exam.id}.json from the repository. No data will be deleted until GitHub is connected.`
+                        : `Delete "${exam.title}" and its Firebase question bank? If a matching GitHub JSON file exists and GitHub is connected, it will also be removed.`,
                       confirmLabel: "Delete exam",
                       danger: true,
                     });
                     if (!ok) return;
+                    if (isRepoExam && !isGitHubReady()) {
+                      toast("Connect GitHub first. The exam and its repository JSON file have not been deleted.", "warning", 6000);
+                      return;
+                    }
                     setButtonLoading(delBtn, true);
                     try {
-                      await deleteExamCascade(exam.id);
                       let suffix = "";
-                      let warn = false;
-                      if (canAutoDelete) {
-                        try {
-                          const removed = await deleteRepoExamFile(exam.id, state.user);
-                          suffix = removed.deleted ? " and removed its GitHub file" : " (file was already absent on GitHub)";
-                        } catch (ghErr) {
-                          warn = true;
-                          suffix = `, but could not delete data/exams/${exam.id}.json from GitHub: ${formatError(ghErr)}`;
-                        }
+                      // Remove the public JSON first; if GitHub rejects the delete, keep Firebase metadata intact.
+                      if (isGitHubReady()) {
+                        const removed = await deleteRepoExamFile(exam.id, state.user);
+                        suffix = removed.deleted ? " and removed its GitHub JSON file" : " (no GitHub JSON file existed)";
                       }
+                      await deleteExamCascade(exam.id);
                       await refreshAllData();
-                      toast(`Exam deleted${suffix}.`, warn ? "warning" : "success", warn ? 6500 : 4000);
+                      toast(`Exam deleted from Firebase${suffix}.`, "success", 5000);
                       drawTable();
                     } catch (err) {
-                      toast(formatError(err), "danger");
+                      toast(`Delete incomplete: ${formatError(err)}`, "danger", 7500);
                       setButtonLoading(delBtn, false);
                     }
                   },
