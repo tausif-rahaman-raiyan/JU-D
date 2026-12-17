@@ -853,3 +853,63 @@
   .chip-group { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
 }
 .site-footer { display: none !important; }
+
+
+/* Distinct full-card colours for each question (excluding green, red and yellow). */
+.question-paper > .question-card {
+  border-width: 1px;
+  background: var(--question-card-bg, #EEF4FF);
+  border-color: var(--question-card-border, #C7D8F5);
+}
+.question-paper > .question-card:nth-child(6n + 1) {
+  --question-card-bg: #EEF4FF;
+  --question-card-border: #C7D8F5;
+}
+.question-paper > .question-card:nth-child(6n + 2) {
+  --question-card-bg: #F3EEFF;
+  --question-card-border: #D8C9FA;
+}
+.question-paper > .question-card:nth-child(6n + 3) {
+  --question-card-bg: #FCEEFF;
+  --question-card-border: #F0C8E9;
+}
+.question-paper > .question-card:nth-child(6n + 4) {
+  --question-card-bg: #EAF8FC;
+  --question-card-border: #BDE5EF;
+}
+.question-paper > .question-card:nth-child(6n + 5) {
+  --question-card-bg: #F0F0FF;
+  --question-card-border: #CDCEF5;
+}
+.question-paper > .question-card:nth-child(6n) {
+  --question-card-bg: #FCEFE8;
+  --question-card-border: #F0D0BE;
+}
+.question-paper > .question-card.is-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft), var(--shadow-sm);
+}
+[data-theme="dark"] .question-paper > .question-card:nth-child(6n + 1) {
+  --question-card-bg: #17243A;
+  --question-card-border: #304B70;
+}
+[data-theme="dark"] .question-paper > .question-card:nth-child(6n + 2) {
+  --question-card-bg: #261D3B;
+  --question-card-border: #514071;
+}
+[data-theme="dark"] .question-paper > .question-card:nth-child(6n + 3) {
+  --question-card-bg: #351F34;
+  --question-card-border: #704468;
+}
+[data-theme="dark"] .question-paper > .question-card:nth-child(6n + 4) {
+  --question-card-bg: #17313A;
+  --question-card-border: #315B68;
+}
+[data-theme="dark"] .question-paper > .question-card:nth-child(6n + 5) {
+  --question-card-bg: #202442;
+  --question-card-border: #414A78;
+}
+[data-theme="dark"] .question-paper > .question-card:nth-child(6n) {
+  --question-card-bg: #38271F;
+  --question-card-border: #75513D;
+}
