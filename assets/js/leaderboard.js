@@ -5,6 +5,7 @@
  */
 import { getExamLeaderboard, listPublishedExams } from "./db.js";
 import { performSignOut, watchAuth } from "./guard.js";
+import { cacheClear, sessionCacheGet } from "./state.js";
 import {
   createAvatar,
   createEmptyState,
@@ -16,6 +17,7 @@ import {
   $,
   LIMITS,
   el,
+  extractInnerError,
   formatDuration,
   formatError,
   formatMilli,
@@ -32,6 +34,8 @@ const state = {
   exams: [],
   selectedExamId: "",
   loadToken: 0,
+  renderedExamId: "",
+  controlsWired: false,
 };
 
 function renderRankCell(rank) {
@@ -89,34 +93,26 @@ function renderPodium(items, mode) {
   podium.hidden = false;
 }
 
-async function loadPerExam(examId) {
-  const token = ++state.loadToken;
-  const errEl = $("boardError");
-  errEl.hidden = true;
-  renderLoading();
+function renderPerExamRows(examId, rows) {
+  state.renderedExamId = examId;
+  if (!rows.length) {
+    $("pinnedMe").hidden = true;
+    $("podiumGrid").hidden = true;
+    $("boardRoot").replaceChildren(
+      createEmptyState({
+        title: "No submissions yet",
+        description: "Be the first student to complete this exam and claim the top spot.",
+        action: el("a", {
+          href: `./exam.html?exam=${encodeURIComponent(examId)}`,
+          class: "btn btn-primary btn-sm",
+          text: "Open exam",
+        }),
+      })
+    );
+    return;
+  }
 
-  try {
-    const rows = await getExamLeaderboard(examId);
-    if (token !== state.loadToken) return;
-
-    if (!rows.length) {
-      $("pinnedMe").hidden = true;
-      $("podiumGrid").hidden = true;
-      $("boardRoot").replaceChildren(
-        createEmptyState({
-          title: "No submissions yet",
-          description: "Be the first student to complete this exam and claim the top spot.",
-          action: el("a", {
-            href: `./exam.html?exam=${encodeURIComponent(examId)}`,
-            class: "btn btn-primary btn-sm",
-            text: "Open exam",
-          }),
-        })
-      );
-      return;
-    }
-
-    renderPodium(rows, "exam");
+  renderPodium(rows, "exam");
 
     const myIdx = rows.findIndex((r) => r.uid === state.user.uid);
     const pinned = $("pinnedMe");
@@ -214,18 +210,43 @@ async function loadPerExam(examId) {
         )
       )
     );
+}
+
+async function loadPerExam(examId) {
+  const token = ++state.loadToken;
+  const errEl = $("boardError");
+  errEl.hidden = true;
+  const cached = sessionCacheGet(`lb_${examId}`, 45000);
+  if (Array.isArray(cached)) {
+    if (state.renderedExamId !== examId) {
+      renderPerExamRows(examId, cached);
+    }
+  } else if (state.renderedExamId !== examId) {
+    renderLoading();
+  }
+
+  try {
+    const rows = await getExamLeaderboard(examId);
+    if (token !== state.loadToken) return;
+    renderPerExamRows(examId, rows);
   } catch (err) {
     if (token !== state.loadToken) return;
+    if (extractInnerError(err).includes("Missing or insufficient permissions")) {
+      cacheClear("published_exams");
+    }
     errEl.textContent = formatError(err);
     errEl.hidden = false;
-    $("boardRoot").replaceChildren();
-    $("pinnedMe").hidden = true;
-    $("podiumGrid").hidden = true;
+    if (state.renderedExamId !== examId) {
+      $("boardRoot").replaceChildren();
+      $("pinnedMe").hidden = true;
+      $("podiumGrid").hidden = true;
+    }
   }
 }
 
 async function loadOverall() {
   const token = ++state.loadToken;
+  state.renderedExamId = "";
   const errEl = $("boardError");
   errEl.hidden = true;
   renderLoading();
@@ -427,11 +448,76 @@ function setScope(scope) {
   }
 }
 
+function populateExamSelect(exams) {
+  state.exams = exams;
+  const requested = new URLSearchParams(location.search).get("exam") || "";
+  if (isValidDocId(requested) && exams.some((e) => e.id === requested)) {
+    state.selectedExamId = requested;
+  } else if (!exams.some((e) => e.id === state.selectedExamId)) {
+    state.selectedExamId = exams[0]?.id || "";
+  }
+  const select = $("examSelect");
+  select.replaceChildren(
+    ...exams.map((exam) =>
+      el("option", {
+        value: exam.id,
+        selected: exam.id === state.selectedExamId,
+        text: `${exam.title} (${exam.subject || "General"})`,
+      })
+    )
+  );
+  select.hidden = state.scope !== "exam" || exams.length === 0;
+}
+
+function wireControlsOnce() {
+  if (state.controlsWired) return;
+  state.controlsWired = true;
+  const tablist = $("boardTabs");
+  tablist.querySelectorAll("[data-board-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setScope(btn.getAttribute("data-board-tab")));
+  });
+  window.addEventListener("resize", () => updateTabIndicator(tablist));
+
+  const select = $("examSelect");
+  select.addEventListener("change", () => {
+    state.selectedExamId = select.value;
+    const url = new URL(location.href);
+    url.searchParams.set("exam", select.value);
+    history.replaceState(null, "", url.toString());
+    if (state.scope === "exam") loadPerExam(state.selectedExamId);
+  });
+}
+
 watchAuth({
   mode: "student",
+  onHint: (hint) => {
+    state.user = hint;
+    state.isAdmin = hint.isAdmin;
+    renderHeader($("siteHeader"), {
+      user: hint,
+      isAdmin: hint.isAdmin,
+      active: "leaderboard",
+      onSignOut: performSignOut,
+    });
+    requestAnimationFrame(() => updateTabIndicator($("boardTabs")));
+    const cachedExams = sessionCacheGet("published_exams", 180000);
+    if (Array.isArray(cachedExams) && cachedExams.length) {
+      populateExamSelect(cachedExams);
+      const cachedRows = state.selectedExamId ? sessionCacheGet(`lb_${state.selectedExamId}`, 120000) : null;
+      if (Array.isArray(cachedRows)) {
+        renderPerExamRows(state.selectedExamId, cachedRows);
+        return;
+      }
+    }
+    renderLoading();
+  },
   onReady: async ({ user, isAdmin }) => {
+    const prevUid = state.user?.uid;
     state.user = user;
     state.isAdmin = isAdmin;
+    if (prevUid && prevUid !== user.uid) {
+      state.renderedExamId = "";
+    }
 
     renderHeader($("siteHeader"), {
       user,
@@ -439,48 +525,22 @@ watchAuth({
       active: "leaderboard",
       onSignOut: performSignOut,
     });
+    wireControlsOnce();
 
-    const tablist = $("boardTabs");
-    tablist.querySelectorAll("[data-board-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => setScope(btn.getAttribute("data-board-tab")));
-    });
-    window.addEventListener("resize", () => updateTabIndicator(tablist));
-
-    const select = $("examSelect");
-    select.addEventListener("change", () => {
-      state.selectedExamId = select.value;
-      const url = new URL(location.href);
-      url.searchParams.set("exam", select.value);
-      history.replaceState(null, "", url.toString());
-      if (state.scope === "exam") loadPerExam(state.selectedExamId);
-    });
-
-    renderLoading();
+    if (!state.renderedExamId) {
+      renderLoading();
+    }
     try {
-      state.exams = await listPublishedExams();
-      const requested = new URLSearchParams(location.search).get("exam") || "";
-      if (isValidDocId(requested) && state.exams.some((e) => e.id === requested)) {
-        state.selectedExamId = requested;
-      } else {
-        state.selectedExamId = state.exams[0]?.id || "";
-      }
-
-      select.replaceChildren(
-        ...state.exams.map((exam) =>
-          el("option", {
-            value: exam.id,
-            selected: exam.id === state.selectedExamId,
-            text: `${exam.title} (${exam.subject || "General"})`,
-          })
-        )
-      );
-
-      requestAnimationFrame(() => updateTabIndicator(tablist));
-      setScope("exam");
+      const exams = await listPublishedExams();
+      populateExamSelect(exams);
+      requestAnimationFrame(() => updateTabIndicator($("boardTabs")));
+      setScope(state.scope);
     } catch (err) {
       $("boardError").textContent = formatError(err);
       $("boardError").hidden = false;
-      $("boardRoot").replaceChildren();
+      if (!state.renderedExamId) {
+        $("boardRoot").replaceChildren();
+      }
     }
   },
 });

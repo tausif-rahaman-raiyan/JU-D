@@ -51,6 +51,7 @@ import {
   getExamWindowState,
   hasValidGpa,
   isValidDocId,
+  sanitizeCommitSha,
   sanitizeHttpUrl,
   toMillis,
 } from "./utils.js";
@@ -67,6 +68,7 @@ const AUTOSAVE_DEBOUNCE_MS = 2500;
 const state = {
   user: null,
   profile: null,
+  profilePromise: null,
   isAdmin: false,
   examId: "",
   exam: null,
@@ -828,28 +830,46 @@ async function handleSubmit(autoSubmitted = false) {
   } catch (err) {
     let submittedOk = false;
     const inner = extractInnerError(err);
-    if (!payload.lateSubmit && inner.includes("Missing or insufficient permissions")) {
-      try {
-        await submitAttempt(state.examId, state.user.uid, {
-          ...payload,
-          answers: { ...state.lastSavedAnswers },
-          autoSubmitted: true,
-          lateSubmit: true,
-        });
-        payload.answers = { ...state.lastSavedAnswers };
-        payload.autoSubmitted = true;
-        payload.lateSubmit = true;
-        submittedOk = true;
-      } catch {
-        submittedOk = false;
-      }
-    }
-    if (!submittedOk) {
-      let latest = null;
+    let latest = null;
+    if (inner.includes("Missing or insufficient permissions")) {
       try {
         latest = await getAttempt(state.examId, state.user.uid);
       } catch {
         latest = null;
+      }
+      if (latest?.status === "submitted") {
+        submittedOk = true;
+      } else {
+        const serverAnswers =
+          latest && latest.answers && typeof latest.answers === "object"
+            ? { ...latest.answers }
+            : { ...state.lastSavedAnswers };
+        const serverTabs = Math.max(payload.tabSwitchCount, Number(latest?.tabSwitchCount || 0));
+        try {
+          await submitAttempt(state.examId, state.user.uid, {
+            ...payload,
+            answers: serverAnswers,
+            tabSwitchCount: serverTabs,
+            autoSubmitted: true,
+            lateSubmit: true,
+          });
+          payload.answers = serverAnswers;
+          payload.tabSwitchCount = serverTabs;
+          payload.autoSubmitted = true;
+          payload.lateSubmit = true;
+          submittedOk = true;
+        } catch {
+          submittedOk = false;
+        }
+      }
+    }
+    if (!submittedOk) {
+      if (!latest) {
+        try {
+          latest = await getAttempt(state.examId, state.user.uid);
+        } catch {
+          latest = null;
+        }
       }
       if (!latest || latest.status !== "submitted") {
         state.submitting = false;
@@ -1189,6 +1209,20 @@ function showStartGate() {
   startBtn.onclick = async () => {
     setButtonLoading(startBtn, true);
     try {
+      if (!state.profile && state.profilePromise) {
+        state.profile = await state.profilePromise;
+      }
+      if (!hasValidGpa(state.profile) && !state.isAdmin) {
+        setButtonLoading(startBtn, false);
+        openGpaModal({
+          required: true,
+          onSave: async (calc) => {
+            await saveStudentGpa(state.user.uid, calc);
+            state.profile = { ...state.profile, gpa: calc };
+          },
+        });
+        return;
+      }
       const seed = generateSeed();
       const { order, optionMap } = buildAttemptOrder(
         state.questions,
@@ -1206,7 +1240,8 @@ function showStartGate() {
       });
       enterRunner(created);
     } catch (err) {
-      if (extractInnerError(err).includes("Missing or insufficient permissions")) {
+      const wasPermDenied = extractInnerError(err).includes("Missing or insufficient permissions");
+      if (wasPermDenied) {
         cacheClear(`exam_${state.examId}`);
         cacheClear("published_exams");
       }
@@ -1220,6 +1255,52 @@ function showStartGate() {
         }
         return;
       }
+      // If cached exam metadata drifted (e.g. admin edited duration/marks), refresh and retry once.
+      if (wasPermDenied) {
+        const freshExam = await getExam(state.examId, false).catch(() => null);
+        if (freshExam) {
+          const oldMarks = getExamMarks(exam);
+          const freshMarks = getExamMarks(freshExam);
+          const metaChanged =
+            Number(freshExam.durationMinutes) !== Number(exam.durationMinutes) ||
+            freshMarks.marksPerQuestionMilli !== oldMarks.marksPerQuestionMilli ||
+            freshMarks.negativeMarkingMilli !== oldMarks.negativeMarkingMilli ||
+            freshMarks.totalMarksMilli !== oldMarks.totalMarksMilli;
+          const freshWin = getExamWindowState(freshExam);
+          if (metaChanged && (state.isAdmin || (freshExam.status === "published" && freshWin.open))) {
+            try {
+              const freshQuestions = await getExamQuestions(state.examId, freshExam, false);
+              if (Array.isArray(freshQuestions) && freshQuestions.length) {
+                state.exam = freshExam;
+                state.questions = freshQuestions;
+                state.qMap = new Map(freshQuestions.map((q) => [String(q.id), q]));
+                cacheQuestionsLocally(state.examId, freshQuestions);
+                const retrySeed = generateSeed();
+                const retryOrder = buildAttemptOrder(
+                  freshQuestions,
+                  retrySeed,
+                  freshExam.shuffleQuestions !== false,
+                  freshExam.shuffleOptions !== false
+                );
+                const created = await createAttemptAtomic({
+                  exam: freshExam,
+                  user: state.user,
+                  isAdmin: state.isAdmin,
+                  shuffleSeed: retrySeed,
+                  order: retryOrder.order,
+                  optionMap: retryOrder.optionMap,
+                });
+                enterRunner(created);
+                return;
+              }
+            } catch (retryErr) {
+              toast(formatError(retryErr), "danger", 6000);
+              setButtonLoading(startBtn, false);
+              return;
+            }
+          }
+        }
+      }
       toast(formatError(err), "danger", 6000);
       setButtonLoading(startBtn, false);
     }
@@ -1229,10 +1310,17 @@ function showStartGate() {
 watchAuth({
   mode: "student",
   deferRelease: true,
-  onReady: async ({ user, profile, isAdmin, release }) => {
+  onReady: async ({ user, profile, profilePromise, isAdmin, release }) => {
     state.user = user;
     state.profile = profile;
+    state.profilePromise = profilePromise;
     state.isAdmin = isAdmin;
+
+    if (isAdmin) {
+      document.querySelectorAll('#examErrorShell a[href="./index.html"], #examStartShell a[href="./index.html"]').forEach((link) => {
+        link.setAttribute("href", "./index.html?view=student");
+      });
+    }
 
     const params = new URLSearchParams(location.search);
     const examId = (params.get("exam") || "").trim();
@@ -1283,12 +1371,32 @@ watchAuth({
         cachedExam &&
           cachedExam.questionSource === exam.questionSource &&
           cachedExam.questionsPath === exam.questionsPath &&
+          sanitizeCommitSha(cachedExam.questionsCommit) === sanitizeCommitSha(exam.questionsCommit) &&
           toMillis(cachedExam.updatedAt) === toMillis(exam.updatedAt)
       );
       if (prefetchedQuestions && sameVersion) {
         const outcome = await prefetchedQuestions;
-        if (outcome.ok) questions = outcome.data;
-        else throw outcome.error;
+        if (outcome.ok) {
+          questions = outcome.data;
+        } else if (extractInnerError(outcome.error).includes("Missing or insufficient permissions")) {
+          cacheClear(`exam_${examId}`);
+          cacheClear("published_exams");
+          const freshExam = await getExam(examId, false);
+          if (!freshExam) {
+            showError("Exam not found", "This exam may have been removed by the administrator.");
+            release();
+            return;
+          }
+          if (freshExam.status !== "published" && !isAdmin && !existingAttempt) {
+            showError("Exam unavailable", "This exam is currently not published for students.");
+            release();
+            return;
+          }
+          Object.assign(exam, freshExam);
+          questions = await getExamQuestions(examId, freshExam, false);
+        } else {
+          throw outcome.error;
+        }
       } else {
         questions = await getExamQuestions(examId, exam);
       }
@@ -1315,14 +1423,23 @@ watchAuth({
       showStartGate();
       release();
 
-      // Enforce mandatory GPA before the student's first exam
-      if (!hasValidGpa(profile) && !isAdmin) {
+      // Enforce mandatory GPA before the student's first exam without blocking room load.
+      const ensureGpaPrompt = (prof) => {
+        if (state.running || state.isAdmin || !prof || hasValidGpa(prof) || document.querySelector(".modal-backdrop")) return;
         openGpaModal({
           required: true,
           onSave: async (calc) => {
             await saveStudentGpa(user.uid, calc);
             state.profile = { ...state.profile, gpa: calc };
           },
+        });
+      };
+      if (profile) {
+        ensureGpaPrompt(profile);
+      } else if (profilePromise) {
+        profilePromise.then((fresh) => {
+          state.profile = fresh;
+          ensureGpaPrompt(fresh);
         });
       }
     } catch (err) {

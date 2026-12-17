@@ -6,6 +6,8 @@
 const memoryCache = new Map();
 const SESSION_PREFIX = "jud_sc_";
 const CLOCK_OFFSET_KEY = "jud_clock_offset_ms";
+const AUTH_HINT_KEY = "jud_auth_hint";
+const AUTH_HINT_TTL_MS = 30 * 60 * 1000;
 
 /**
  * Returns a cached value from memory if still within ttlMs.
@@ -77,7 +79,11 @@ export function sessionCacheClear(prefix = "") {
     const keys = [];
     for (let i = 0; i < sessionStorage.length; i += 1) {
       const k = sessionStorage.key(i);
-      if (k && (k.startsWith(target) || (!prefix && (k.startsWith("jud_login_touch_") || k.startsWith("jud_exam_q_"))))) {
+      if (
+        k &&
+        (k.startsWith(target) ||
+          (!prefix && (k === AUTH_HINT_KEY || k.startsWith("jud_login_touch_") || k.startsWith("jud_exam_q_"))))
+      ) {
         keys.push(k);
       }
     }
@@ -115,6 +121,68 @@ export function setClockOffset(offsetMs) {
   if (!Number.isFinite(offsetMs)) return;
   try {
     sessionStorage.setItem(CLOCK_OFFSET_KEY, String(Math.round(offsetMs)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Reads the tab-scoped display-only auth hint written after real Firebase Auth verification.
+ * Never used to authorize admin pages or Firestore reads — always re-verified by onAuthStateChanged.
+ * @returns {{ uid: string, email: string, displayName: string, photoURL: string|null, isAdmin: boolean, emailVerified: boolean, at: number } | null}
+ */
+export function getAuthHint() {
+  try {
+    const raw = sessionStorage.getItem(AUTH_HINT_KEY);
+    if (!raw) return null;
+    const h = JSON.parse(raw);
+    if (
+      !h ||
+      typeof h.uid !== "string" ||
+      !h.uid ||
+      typeof h.email !== "string" ||
+      h.emailVerified !== true ||
+      typeof h.at !== "number" ||
+      Date.now() - h.at > AUTH_HINT_TTL_MS
+    ) {
+      sessionStorage.removeItem(AUTH_HINT_KEY);
+      return null;
+    }
+    return h;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves a lightweight tab-scoped session hint after real verified sign-in.
+ * @param {any} user
+ * @param {boolean} isAdmin
+ */
+export function setAuthHint(user, isAdmin) {
+  if (!user || !user.uid || user.emailVerified !== true) return;
+  try {
+    sessionStorage.setItem(
+      AUTH_HINT_KEY,
+      JSON.stringify({
+        uid: user.uid,
+        email: user.email || "",
+        displayName: user.displayName || "",
+        photoURL: user.photoURL || null,
+        isAdmin: Boolean(isAdmin),
+        emailVerified: true,
+        at: Date.now(),
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** Clears the tab-scoped session hint. */
+export function clearAuthHint() {
+  try {
+    sessionStorage.removeItem(AUTH_HINT_KEY);
   } catch {
     // ignore storage errors
   }

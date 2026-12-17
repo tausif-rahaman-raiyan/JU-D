@@ -468,6 +468,21 @@ function renderGradedResult({ attempt, isAdmin, viewingOther, user }) {
     });
 }
 
+let loadingCardRendered = false;
+
+function renderResultLoadingCard(root) {
+  if (loadingCardRendered) return;
+  loadingCardRendered = true;
+  root.replaceChildren(
+    el(
+      "div",
+      { class: "card row", style: { justifyContent: "center", paddingBlock: "48px" } },
+      el("div", { class: "spinner", "aria-hidden": "true" }),
+      el("span", { class: "muted", text: "Loading attempt result..." })
+    )
+  );
+}
+
 async function boot({ user, isAdmin }) {
   renderHeader($("siteHeader"), {
     user,
@@ -481,6 +496,7 @@ async function boot({ user, isAdmin }) {
   const requestedUid = (params.get("uid") || "").trim();
   const targetUid = requestedUid || user.uid;
   const viewingOther = targetUid !== user.uid;
+  const homeHref = isAdmin ? "./index.html?view=student" : "./index.html";
 
   if (viewingOther && !isAdmin) {
     location.replace("./index.html");
@@ -489,6 +505,7 @@ async function boot({ user, isAdmin }) {
 
   const root = $("resultRoot");
   if (!isValidDocId(examId) || !isValidDocId(targetUid)) {
+    loadingCardRendered = false;
     root.replaceChildren(
       createEmptyState({
         title: "Invalid result link",
@@ -499,23 +516,17 @@ async function boot({ user, isAdmin }) {
     return;
   }
 
-  root.replaceChildren(
-    el(
-      "div",
-      { class: "card row", style: { justifyContent: "center", paddingBlock: "48px" } },
-      el("div", { class: "spinner", "aria-hidden": "true" }),
-      el("span", { class: "muted", text: "Loading attempt result..." })
-    )
-  );
+  renderResultLoadingCard(root);
 
   try {
     const attempt = await getAttempt(examId, targetUid);
+    loadingCardRendered = false;
     if (!attempt) {
       root.replaceChildren(
         createEmptyState({
           title: "Attempt not found",
           description: "No saved submission exists for this exam and account.",
-          action: el("a", { href: "./index.html", class: "btn btn-primary btn-sm", text: "Back to exams" }),
+          action: el("a", { href: homeHref, class: "btn btn-primary btn-sm", text: "Back to exams" }),
         })
       );
       return;
@@ -581,11 +592,12 @@ async function boot({ user, isAdmin }) {
 
     await runGrade();
   } catch (err) {
+    loadingCardRendered = false;
     root.replaceChildren(
       createEmptyState({
         title: "Could not load result",
         description: formatError(err),
-        action: el("a", { href: "./index.html", class: "btn btn-primary btn-sm", text: "Back to exams" }),
+        action: el("a", { href: homeHref, class: "btn btn-primary btn-sm", text: "Back to exams" }),
       })
     );
   }
@@ -593,5 +605,14 @@ async function boot({ user, isAdmin }) {
 
 watchAuth({
   mode: "student",
+  onHint: (hint) => {
+    renderHeader($("siteHeader"), {
+      user: hint,
+      isAdmin: hint.isAdmin,
+      active: "result",
+      onSignOut: performSignOut,
+    });
+    renderResultLoadingCard($("resultRoot"));
+  },
   onReady: boot,
 });

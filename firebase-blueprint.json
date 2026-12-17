@@ -92,6 +92,13 @@
           "pattern": "^data/exams/[a-zA-Z0-9_\\-]+\\.json$",
           "description": "Relative GitHub repo path to public questions JSON when questionSource is 'repo' (or null)."
         },
+        "questionsCommit": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Optional 40-character lowercase Git commit SHA for immutable live loading of data/exams/<id>.json when questionSource is 'repo'."
+        },
         "durationMinutes": {
           "type": "integer",
           "description": "Exam duration in minutes (1 to 600, default 50)."

@@ -17,6 +17,7 @@ export const OPTION_KEYS = Object.freeze(["A", "B", "C", "D"]);
 export const ID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const REPO_PATH_PATTERN = /^data\/exams\/[a-zA-Z0-9_\-]+\.json$/;
+export const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 export const LIMITS = Object.freeze({
   MAX_ID: 128,
@@ -210,7 +211,10 @@ export function sanitizeHttpUrl(raw) {
   try {
     const u = new URL(trimmed);
     if (u.protocol === "https:" || u.protocol === "http:") {
-      return u.toString();
+      const normalized = u.toString();
+      if (normalized.length >= 8 && normalized.length <= LIMITS.MAX_URL) {
+        return normalized;
+      }
     }
   } catch {
     return null;
@@ -227,6 +231,16 @@ export function sanitizeRepoQuestionsPath(raw) {
   const trimmed = raw.trim().replace(/^\.\//, "");
   if (!trimmed || trimmed.length > 200) return null;
   return REPO_PATH_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Validates a 40-character lowercase Git commit SHA (or returns null).
+ * @param {string|null|undefined} raw
+ */
+export function sanitizeCommitSha(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim().toLowerCase();
+  return COMMIT_SHA_PATTERN.test(trimmed) ? trimmed : null;
 }
 
 /**
@@ -453,21 +467,27 @@ export function debounce(fn, delayMs) {
   return wrapped;
 }
 
+function parseFirestoreError(err) {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.error === "string" && typeof parsed.operationType === "string") {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /**
  * Extracts inner message if an Error was serialized by handleFirestoreError.
  * @param {unknown} err
  */
 export function extractInnerError(err) {
-  const raw = err instanceof Error ? err.message : String(err ?? "");
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.error === "string" && typeof parsed.operationType === "string") {
-      return parsed.error;
-    }
-  } catch {
-    return raw;
-  }
-  return raw;
+  const parsed = parseFirestoreError(err);
+  if (parsed) return parsed.error;
+  return err instanceof Error ? err.message : String(err ?? "");
 }
 
 /**
@@ -509,12 +529,29 @@ export function formatError(err) {
       break;
   }
 
-  const inner = extractInnerError(err);
+  const fsInfo = parseFirestoreError(err);
+  const inner = fsInfo ? fsInfo.error : extractInnerError(err);
   if (inner.includes("Quota exceeded")) {
     return "Daily Firestore quota has been reached. Quota resets at midnight Pacific.";
   }
   if (inner.includes("Missing or insufficient permissions")) {
-    return "Permission denied. Make sure your email is verified and your account is allowed to access this item.";
+    const verbs = {
+      get: "reading",
+      list: "loading",
+      create: "creating",
+      update: "updating",
+      write: "saving",
+      delete: "deleting",
+    };
+    const verb = fsInfo ? verbs[fsInfo.operationType] || "accessing" : "accessing";
+    const target = fsInfo?.path ? ` ${fsInfo.path}` : " this item";
+    if (fsInfo && !fsInfo.authInfo?.userId) {
+      return `Permission denied while ${verb}${target}. Please sign in again.`;
+    }
+    if (fsInfo && fsInfo.authInfo?.emailVerified === false) {
+      return "Permission denied. Please verify your email address, then refresh or sign in again.";
+    }
+    return `Permission denied while ${verb}${target}. Make sure you are signed in with a verified allowed account and that the latest firestore.rules are deployed.`;
   }
   if (inner.includes("requires an index")) {
     return "A Firestore index is required for this query. Deploy firestore.indexes.json in Firebase.";

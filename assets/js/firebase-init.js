@@ -112,6 +112,12 @@ export function handleFirestoreError(error, operationType, path) {
 
 async function testConnection() {
   try {
+    if (sessionStorage.getItem("jud_conn_checked") === "1") return;
+    sessionStorage.setItem("jud_conn_checked", "1");
+  } catch {
+    // ignore storage errors
+  }
+  try {
     await getDocFromServer(doc(db, "test", "connection"));
   } catch (error) {
     if (error instanceof Error && error.message.includes("the client is offline")) {

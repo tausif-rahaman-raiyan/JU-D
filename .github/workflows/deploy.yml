@@ -3,6 +3,8 @@ name: Deploy JU-D Exam Portal to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'data/exams/**'
   workflow_dispatch:
 
 permissions:

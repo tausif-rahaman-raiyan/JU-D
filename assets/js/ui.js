@@ -277,19 +277,29 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
 
   const menuWrap = el("div", { class: "user-menu" }, menuBtn, dropdown);
 
+  if (container._judHeaderAbort) {
+    container._judHeaderAbort.abort();
+  }
+  const abortCtrl = new AbortController();
+  container._judHeaderAbort = abortCtrl;
+
   const closeMenu = (e) => {
     if (!menuWrap.contains(e.target)) {
       dropdown.hidden = true;
       menuBtn.setAttribute("aria-expanded", "false");
     }
   };
-  document.addEventListener("click", closeMenu);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      dropdown.hidden = true;
-      menuBtn.setAttribute("aria-expanded", "false");
-    }
-  });
+  document.addEventListener("click", closeMenu, { signal: abortCtrl.signal });
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key === "Escape") {
+        dropdown.hidden = true;
+        menuBtn.setAttribute("aria-expanded", "false");
+      }
+    },
+    { signal: abortCtrl.signal }
+  );
 
   const brand = el(
     "a",

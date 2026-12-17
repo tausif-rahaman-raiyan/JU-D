@@ -11,6 +11,7 @@ import {
   buildPublicRepoPayload,
   deleteExamCascade,
   duplicateExam,
+  getAttempt,
   getExam,
   getExamKeys,
   getExamQuestions,
@@ -21,8 +22,21 @@ import {
   saveExamWithQuestions,
   setExamStatus,
 } from "./db.js";
+import {
+  connectGitHubWithFirebase,
+  deleteRepoExamFile,
+  disconnectGitHub,
+  getGitHubState,
+  isGitHubReady,
+  listRepoExamFiles,
+  onGitHubStateChange,
+  probeGitHubStatus,
+  readRepoExamFile,
+  uploadRepoExamFile,
+} from "./github.js";
 import { buildLeaderboardPayload, gradeAttempt, hasScoreMismatch } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
+import { sessionCacheGet, sessionCacheSet } from "./state.js";
 import {
   confirmModal,
   createAvatar,
@@ -50,6 +64,8 @@ import {
   getExamMarks,
   hasValidGpa,
   isValidDocId,
+  sanitizeCommitSha,
+  sanitizeHttpUrl,
   sanitizeName,
   slugifyExamId,
   toDatetimeLocalValue,
@@ -64,6 +80,7 @@ function createBlankEditor() {
     customId: "",
     customIdTouched: false,
     questionSource: "repo", // repo | firestore
+    originalQuestionSource: "repo",
     title: "",
     description: "",
     subject: SUBJECTS[0],
@@ -102,6 +119,10 @@ const state = {
   studentSearch: "",
   editor: createBlankEditor(),
 };
+
+/** @type {(() => void) | null} */
+let activeEditorSyncStorage = null;
+let githubWatcherBound = false;
 
 function statusChip(status) {
   if (status === "published") return el("span", { class: "chip-static chip-success", text: "Published" });
@@ -143,9 +164,22 @@ async function refreshAllData() {
   state.exams = exams;
   state.attempts = attempts;
   state.users = users;
+  if (state.user?.uid) {
+    const compactAttempts = attempts.map(({ questionsSnapshot: _q, ...rest }) => ({
+      ...rest,
+      _compact: true,
+    }));
+    sessionCacheSet("admin_data", {
+      uid: state.user.uid,
+      exams,
+      attempts: compactAttempts,
+      users,
+    });
+  }
 }
 
 function switchTab(tab) {
+  if (tab !== "editor") activeEditorSyncStorage = null;
   state.activeTab = tab;
   const tablist = $("adminTabs");
   tablist.querySelectorAll("[data-admin-tab]").forEach((btn) => {
@@ -160,6 +194,38 @@ function nextUniqueQuestionId(questions) {
   let n = questions.length + 1;
   while (used.has(`q${n}`) || used.has(String(n))) n += 1;
   return `q${n}`;
+}
+
+function extractRawQuestionsFromPayload(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.questions)) return payload.questions;
+  return null;
+}
+
+function mergeQuestionsWithKeys(rawList, keys, fallbackSubject) {
+  let missingKeyCount = 0;
+  const merged = rawList.map((q, idx) => {
+    const qid = q?.id !== undefined && q?.id !== null ? String(q.id).trim() : `q${idx + 1}`;
+    const keyEntry = keys.get(qid);
+    const rawAns = typeof keyEntry?.answer === "string" ? keyEntry.answer.trim().toUpperCase() : "";
+    const answer = OPTION_KEYS.includes(rawAns) ? rawAns : "";
+    if (!answer) missingKeyCount += 1;
+    return {
+      id: qid,
+      question: typeof q?.question === "string" ? q.question : "",
+      options: {
+        A: typeof q?.options?.A === "string" ? q.options.A : "",
+        B: typeof q?.options?.B === "string" ? q.options.B : "",
+        C: typeof q?.options?.C === "string" ? q.options.C : "",
+        D: typeof q?.options?.D === "string" ? q.options.D : "",
+      },
+      answer,
+      explanation: typeof keyEntry?.explanation === "string" ? keyEntry.explanation : "",
+      image: sanitizeHttpUrl(q?.image) || "",
+      subject: typeof q?.subject === "string" && q.subject.trim() ? q.subject.trim() : fallbackSubject || SUBJECTS[0],
+    };
+  });
+  return { merged, missingKeyCount };
 }
 
 async function openExamForEdit(examId) {
@@ -185,41 +251,49 @@ async function openExamForEdit(examId) {
     const isRepo = exam.questionSource === "repo";
     let questions = [];
     let repoMissing = false;
-    try {
-      questions = await getExamQuestions(examId, exam, false);
-    } catch (qErr) {
-      if (isRepo) {
-        repoMissing = true;
-        toast(
-          `Could not fetch data/exams/${exam.id}.json yet. Re-import the JSON file or upload it to GitHub before saving.`,
-          "warning",
-          6500
-        );
-      } else {
-        throw qErr;
+
+    if (isRepo) {
+      // Read live from GitHub API first so edits immediately after a commit never see stale CDN data.
+      const ghFile = await readRepoExamFile(exam.id, state.user).catch(() => null);
+      const liveList = ghFile?.exists ? extractRawQuestionsFromPayload(ghFile.payload) : null;
+      if (liveList && liveList.length) {
+        questions = liveList;
       }
     }
+
+    if (!questions.length) {
+      try {
+        questions = await getExamQuestions(examId, exam, false);
+      } catch (qErr) {
+        if (isRepo) {
+          repoMissing = true;
+          toast(
+            `Could not fetch data/exams/${exam.id}.json yet. Re-import the JSON file or load it from GitHub before saving.`,
+            "warning",
+            6500
+          );
+        } else {
+          throw qErr;
+        }
+      }
+    }
+
     const marks = getExamMarks(exam);
-    const merged = questions.map((q) => ({
-      id: String(q.id),
-      question: String(q.question || ""),
-      options: {
-        A: String(q.options?.A || ""),
-        B: String(q.options?.B || ""),
-        C: String(q.options?.C || ""),
-        D: String(q.options?.D || ""),
-      },
-      answer: keys.get(String(q.id))?.answer || "A",
-      explanation: keys.get(String(q.id))?.explanation || "",
-      image: q.image || "",
-      subject: q.subject || exam.subject || SUBJECTS[0],
-    }));
+    const { merged, missingKeyCount } = mergeQuestionsWithKeys(questions, keys, exam.subject || SUBJECTS[0]);
+    if (missingKeyCount > 0) {
+      toast(
+        `${missingKeyCount} question${missingKeyCount === 1 ? " is" : "s are"} missing an answer key. Select the correct option (A–D) before saving.`,
+        "warning",
+        6500
+      );
+    }
 
     state.editor = {
       editingId: exam.id,
       customId: exam.id,
       customIdTouched: true,
       questionSource: isRepo ? "repo" : "firestore",
+      originalQuestionSource: isRepo ? "repo" : "firestore",
       title: exam.title || "",
       description: exam.description || "",
       subject: SUBJECTS.includes(exam.subject) ? exam.subject : SUBJECTS[0],
@@ -246,6 +320,193 @@ async function openExamForEdit(examId) {
     toast(formatError(err), "danger");
     renderActiveTab();
   }
+}
+
+function openGitHubFilePickerModal() {
+  const gh = getGitHubState();
+  const searchInput = el("input", {
+    type: "search",
+    class: "input",
+    placeholder: "Filter files in data/exams/...",
+    "aria-label": "Filter GitHub exam files",
+    hidden: true,
+  });
+  const listHost = el("div", { class: "stack-3" });
+  let files = [];
+  let modal = null;
+
+  const drawList = () => {
+    const q = searchInput.value.trim().toLowerCase();
+    const filtered = files.filter((f) => !q || f.id.toLowerCase().includes(q) || f.name.toLowerCase().includes(q));
+    if (!filtered.length) {
+      listHost.replaceChildren(
+        el("div", {
+          class: "banner banner-info text-sm",
+          text: files.length ? "No files match your filter." : "No JSON files found under data/exams/ in this repository yet.",
+        })
+      );
+      return;
+    }
+
+    const linkedIds = new Set(state.exams.map((e) => e.id));
+    listHost.replaceChildren(
+      el(
+        "div",
+        { class: "table-wrap", style: { maxHeight: "340px", overflowY: "auto" } },
+        el(
+          "table",
+          { class: "data-table" },
+          el(
+            "thead",
+            {},
+            el("tr", {}, el("th", { text: "File" }), el("th", { text: "Size" }), el("th", { text: "Status" }), el("th", { text: "Action" }))
+          ),
+          el(
+            "tbody",
+            {},
+            ...filtered.map((file) => {
+              const isLinked = linkedIds.has(file.id);
+              const sizeKb = `${Math.max(1, Math.round(Number(file.size || 0) / 1024))} KB`;
+              const actionBtn = el("button", {
+                type: "button",
+                class: isLinked ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm",
+                onClick: async () => {
+                  if (isLinked) {
+                    if (modal) modal.close();
+                    await openExamForEdit(file.id);
+                    return;
+                  }
+                  setButtonLoading(actionBtn, true);
+                  try {
+                    const [ghFile, keys] = await Promise.all([
+                      readRepoExamFile(file.id, state.user),
+                      getExamKeys(file.id).catch(() => new Map()),
+                    ]);
+                    if (!ghFile?.exists) {
+                      throw new Error(`${file.path} was not found on GitHub.`);
+                    }
+                    const rawList = extractRawQuestionsFromPayload(ghFile.payload);
+                    if (!rawList || !rawList.length) {
+                      throw new Error(`${file.path} does not contain a valid questions array.`);
+                    }
+                    const exMeta = ghFile.payload?.exam && typeof ghFile.payload.exam === "object" ? ghFile.payload.exam : {};
+                    const subj = SUBJECTS.includes(exMeta.subject) ? exMeta.subject : SUBJECTS[0];
+                    const { merged, missingKeyCount } = mergeQuestionsWithKeys(rawList, keys, subj);
+
+                    const next = createBlankEditor();
+                    next.customId = file.id;
+                    next.customIdTouched = true;
+                    next.questionSource = "repo";
+                    next.originalQuestionSource = "repo";
+                    next.title = typeof exMeta.title === "string" && exMeta.title.trim() ? exMeta.title.trim() : file.id;
+                    next.description = typeof exMeta.description === "string" ? exMeta.description.trim() : "";
+                    next.subject = subj;
+                    if (Number.isInteger(Number(exMeta.durationMinutes)) && Number(exMeta.durationMinutes) >= 1) {
+                      next.durationMinutes = String(exMeta.durationMinutes);
+                    }
+                    if (Number.isFinite(Number(exMeta.marksPerQuestion)) && Number(exMeta.marksPerQuestion) > 0) {
+                      next.marksPerQuestion = String(exMeta.marksPerQuestion);
+                    }
+                    if (Number.isFinite(Number(exMeta.negativeMarking)) && Number(exMeta.negativeMarking) >= 0) {
+                      next.negativeMarking = String(exMeta.negativeMarking);
+                    }
+                    if (typeof exMeta.shuffleQuestions === "boolean") next.shuffleQuestions = exMeta.shuffleQuestions;
+                    if (typeof exMeta.shuffleOptions === "boolean") next.shuffleOptions = exMeta.shuffleOptions;
+                    if (Array.isArray(exMeta.instructions)) {
+                      next.instructions = exMeta.instructions.filter((s) => typeof s === "string").join("\n");
+                    }
+                    next.questions = merged;
+                    next.inputMode = "manual";
+                    next.pasteText = JSON.stringify({ exam: { id: file.id, title: next.title, subject: next.subject }, questions: merged }, null, 2);
+
+                    state.editor = next;
+                    if (modal) modal.close();
+                    renderEditor();
+                    toast(
+                      missingKeyCount > 0
+                        ? `Loaded ${merged.length} questions from ${file.path}. Answer keys are missing for ${missingKeyCount} question${missingKeyCount === 1 ? "" : "s"} — select answers before saving.`
+                        : `Loaded ${merged.length} questions from ${file.path} with matching answer keys.`,
+                      missingKeyCount > 0 ? "warning" : "success",
+                      6500
+                    );
+                  } catch (err) {
+                    toast(formatError(err), "danger", 6000);
+                    setButtonLoading(actionBtn, false);
+                  }
+                },
+              }, el("span", { class: "btn-label", text: isLinked ? "Edit" : "Import" }));
+
+              return el(
+                "tr",
+                {},
+                el(
+                  "td",
+                  {},
+                  el("div", { class: "font-semibold mono text-xs", text: file.id }),
+                  el("div", { class: "text-xs muted", text: file.path })
+                ),
+                el("td", { class: "mono text-xs muted tnum", text: sizeKb }),
+                el("td", {}, el("span", { class: isLinked ? "chip-static chip-success" : "chip-static chip-warning", text: isLinked ? "In Firebase" : "Repo only" })),
+                el("td", {}, actionBtn)
+              );
+            })
+          )
+        )
+      )
+    );
+  };
+
+  const loadFiles = async () => {
+    searchInput.hidden = true;
+    listHost.replaceChildren(
+      el(
+        "div",
+        { class: "row", style: { justifyContent: "center", paddingBlock: "28px", gap: "10px" } },
+        el("div", { class: "spinner", "aria-hidden": "true" }),
+        el("span", { class: "muted text-sm", text: "Loading data/exams/ from GitHub..." })
+      )
+    );
+    try {
+      files = await listRepoExamFiles(state.user);
+      searchInput.hidden = files.length === 0;
+      drawList();
+    } catch (err) {
+      const hint = !isGitHubReady() && getGitHubState().mode === "static"
+        ? " Connect GitHub in the editor for authenticated access."
+        : "";
+      listHost.replaceChildren(
+        el(
+          "div",
+          { class: "banner banner-danger text-sm", style: { justifyContent: "space-between", flexWrap: "wrap", gap: "8px" } },
+          el("span", { text: `${formatError(err)}${hint}` }),
+          el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Retry", onClick: () => loadFiles() })
+        )
+      );
+    }
+  };
+
+  searchInput.oninput = () => drawList();
+
+  const content = el(
+    "div",
+    { class: "stack-3" },
+    el("p", {
+      class: "text-xs muted",
+      text: `Repository: ${gh.repoFull} (branch: ${gh.branch}). Pick an existing file to edit or import into the editor.`,
+    }),
+    searchInput,
+    listHost
+  );
+
+  modal = openModal({
+    title: "Load exam from GitHub",
+    content,
+    actions: [
+      el("button", { type: "button", class: "btn btn-ghost", text: "Refresh list", onClick: () => loadFiles() }),
+      el("button", { type: "button", class: "btn btn-secondary", text: "Close", onClick: () => modal.close() }),
+    ],
+  });
+  loadFiles();
 }
 
 /* ==================== DASHBOARD TAB ==================== */
@@ -498,10 +759,13 @@ function renderExams() {
                   class: "btn btn-danger-soft btn-sm",
                   onClick: async () => {
                     const isRepoExam = exam.questionSource === "repo";
+                    const canAutoDelete = isRepoExam && isGitHubReady();
                     const ok = await confirmModal({
                       title: "Delete this exam?",
                       message: isRepoExam
-                        ? `Delete "${exam.title}" metadata and answer keys from Firebase? Remember to also remove data/exams/${exam.id}.json from your GitHub repository if you no longer need it. Existing student attempts keep their saved snapshots and scores.`
+                        ? canAutoDelete
+                          ? `Delete "${exam.title}" from Firebase and automatically remove data/exams/${exam.id}.json from GitHub? Existing student attempts keep their saved snapshots and scores.`
+                          : `Delete "${exam.title}" metadata and answer keys from Firebase? Remember to also remove data/exams/${exam.id}.json from your GitHub repository if you no longer need it. Existing student attempts keep their saved snapshots and scores.`
                         : `Delete "${exam.title}" and its question bank? Existing student attempts keep their saved questionsSnapshot and scores.`,
                       confirmLabel: "Delete exam",
                       danger: true,
@@ -510,8 +774,19 @@ function renderExams() {
                     setButtonLoading(delBtn, true);
                     try {
                       await deleteExamCascade(exam.id);
+                      let suffix = "";
+                      let warn = false;
+                      if (canAutoDelete) {
+                        try {
+                          const removed = await deleteRepoExamFile(exam.id, state.user);
+                          suffix = removed.deleted ? " and removed its GitHub file" : " (file was already absent on GitHub)";
+                        } catch (ghErr) {
+                          warn = true;
+                          suffix = `, but could not delete data/exams/${exam.id}.json from GitHub: ${formatError(ghErr)}`;
+                        }
+                      }
                       await refreshAllData();
-                      toast("Exam deleted.", "success");
+                      toast(`Exam deleted${suffix}.`, warn ? "warning" : "success", warn ? 6500 : 4000);
                       drawTable();
                     } catch (err) {
                       toast(formatError(err), "danger");
@@ -775,7 +1050,9 @@ function renderEditor() {
       dur >= 1 &&
       dur <= 600 &&
       mpqMilli > 0 &&
-      toMilli(ed.negativeMarking) >= 0;
+      mpqMilli <= 100000 &&
+      toMilli(ed.negativeMarking) >= 0 &&
+      toMilli(ed.negativeMarking) <= 100000;
 
     saveBtn.disabled = !(metaOk && res.valid);
     return res;
@@ -786,8 +1063,8 @@ function renderEditor() {
   const sourceSel = el(
     "select",
     { class: "select" },
-    el("option", { value: "repo", selected: ed.questionSource === "repo", text: "GitHub Repo — data/exams/*.json (Fastest)" }),
-    el("option", { value: "firestore", selected: ed.questionSource === "firestore", text: "Firebase Database (Instant, no GitHub push)" })
+    el("option", { value: "repo", selected: ed.questionSource === "repo", text: "GitHub Repo — data/exams/*.json (Fastest, live sync)" }),
+    el("option", { value: "firestore", selected: ed.questionSource === "firestore", text: "Firebase Database" })
   );
   const customIdInput = el("input", {
     class: "input mono",
@@ -799,20 +1076,24 @@ function renderEditor() {
     "aria-label": "Exam ID and repository filename",
   });
   const customIdHint = el("span", { class: "text-xs muted" });
-  const repoInfoBanner = el("div", { class: "banner banner-info text-xs" });
+  const repoInfoBanner = el("div", {
+    class: "banner banner-info text-xs",
+    style: { justifyContent: "space-between", flexWrap: "wrap", gap: "10px", alignItems: "center" },
+  });
 
   const syncStorageUi = () => {
     const isRepo = ed.questionSource === "repo";
+    const gh = getGitHubState();
     const previewId = ed.editingId || ed.customId.trim() || "your-exam-id";
     const saveLabel = saveBtn.querySelector(".btn-label");
     if (saveLabel) {
-      saveLabel.textContent = isRepo
-        ? ed.editingId
-          ? "Save & Download Repo JSON"
-          : "Save & Download Repo JSON"
-        : ed.editingId
-          ? "Save Changes"
-          : "Save Exam";
+      if (isRepo && gh.ready) {
+        saveLabel.textContent = ed.editingId ? "Save Changes & Update GitHub" : "Save & Auto-Upload to GitHub";
+      } else if (isRepo) {
+        saveLabel.textContent = "Save & Download Repo JSON";
+      } else {
+        saveLabel.textContent = ed.editingId ? "Save Changes" : "Save Exam";
+      }
     }
     const trimmed = ed.customId.trim();
     if (!ed.editingId && trimmed && !isValidDocId(trimmed)) {
@@ -820,16 +1101,110 @@ function renderEditor() {
     } else if (isRepo) {
       customIdHint.textContent = ed.editingId
         ? `File path: data/exams/${previewId}.json (ID cannot change after creation)`
-        : `Will load from data/exams/${previewId}.json`;
+        : `Will save & load from data/exams/${previewId}.json`;
     } else {
       customIdHint.textContent = ed.editingId
         ? `Exam ID: ${previewId}`
         : "Optional custom ID; leave blank to auto-generate.";
     }
     repoInfoBanner.hidden = !isRepo;
-    repoInfoBanner.textContent =
-      `Fast GitHub mode: 0 question docs are uploaded to Firebase. On save, a public JSON file (answers & explanations automatically stripped) downloads for you to upload to data/exams/${previewId}.json. Only 1 tiny metadata doc and 1 private answer-key doc are saved in Firebase so answers stay hidden from the public repo.`;
+    if (!isRepo) return;
+
+    const makeTextWrap = (iconName, message) =>
+      el(
+        "div",
+        { class: "row", style: { gap: "8px", alignItems: "flex-start", flex: "1", minWidth: "220px" } },
+        icon(iconName, 16),
+        el("span", { text: message })
+      );
+
+    if (gh.probing) {
+      repoInfoBanner.className = "banner banner-info text-xs";
+      repoInfoBanner.replaceChildren(
+        el("div", { class: "row", style: { gap: "8px", alignItems: "center" } },
+          el("div", { class: "spinner", "aria-hidden": "true" }),
+          el("span", { text: "Checking GitHub auto-upload status..." })
+        )
+      );
+    } else if (gh.mode === "server" && gh.configured) {
+      repoInfoBanner.className = "banner banner-success text-xs";
+      repoInfoBanner.replaceChildren(
+        makeTextWrap(
+          "checkCircle",
+          `Auto-upload active (${gh.repoFull} · ${gh.branch}). Saving uploads data/exams/${previewId}.json straight to GitHub without running GitHub Actions. Answers and explanations stay private in Firebase, and updates go live immediately.`
+        )
+      );
+    } else if (gh.mode === "static" && gh.configured) {
+      repoInfoBanner.className = "banner banner-success text-xs";
+      repoInfoBanner.replaceChildren(
+        makeTextWrap(
+          "checkCircle",
+          `GitHub connected for this session (${gh.repoFull} · ${gh.branch}). Saving uploads data/exams/${previewId}.json directly without running GitHub Actions. Answers stay private in Firebase.`
+        ),
+        el("button", {
+          type: "button",
+          class: "btn btn-ghost btn-sm",
+          text: "Disconnect",
+          onClick: () => {
+            disconnectGitHub();
+            toast("Disconnected GitHub for this session.", "info");
+          },
+        })
+      );
+    } else if (gh.mode === "static") {
+      repoInfoBanner.className = "banner banner-info text-xs";
+      const connectBtn = el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-secondary btn-sm",
+          onClick: async () => {
+            setButtonLoading(connectBtn, true);
+            try {
+              await connectGitHubWithFirebase(state.user);
+              toast("GitHub connected. Saving will auto-upload without running Actions.", "success");
+            } catch (err) {
+              toast(formatError(err), "danger", 6000);
+            } finally {
+              setButtonLoading(connectBtn, false);
+              syncStorageUi();
+            }
+          },
+        },
+        el("span", { class: "btn-label", text: "Connect GitHub" })
+      );
+      repoInfoBanner.replaceChildren(
+        makeTextWrap(
+          "info",
+          `Connect GitHub to automatically upload and edit data/exams/${previewId}.json without triggering GitHub Actions (answers stay private in Firebase). Or save without connecting to download the public JSON file.`
+        ),
+        connectBtn
+      );
+    } else {
+      repoInfoBanner.className = gh.mode === "server" ? "banner banner-warning text-xs" : "banner banner-info text-xs";
+      const recheckBtn = el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-secondary btn-sm",
+          onClick: async () => {
+            setButtonLoading(recheckBtn, true);
+            await probeGitHubStatus(state.user, true).catch(() => {});
+            setButtonLoading(recheckBtn, false);
+            syncStorageUi();
+          },
+        },
+        el("span", { class: "btn-label", text: "Recheck" })
+      );
+      const msg = gh.configError
+        ? gh.configError
+        : gh.mode === "server"
+          ? `Server auto-upload is not configured yet. Add GITHUB_TOKEN in Settings → Secrets (fine-grained token scoped to ${gh.repoFull} with Contents: Read and write). Until then, saving downloads the public JSON file for manual upload.`
+          : `Could not verify GitHub connection. Saving downloads the public JSON file for data/exams/${previewId}.json.`;
+      repoInfoBanner.replaceChildren(makeTextWrap("info", msg), recheckBtn);
+    }
   };
+  activeEditorSyncStorage = syncStorageUi;
 
   const subjectSel = el("select", { class: "select" }, ...SUBJECTS.map((s) => el("option", { value: s, selected: ed.subject === s, text: s })));
   const statusSel = el(
@@ -1219,12 +1594,14 @@ function renderEditor() {
     }
     const isRepo = ed.questionSource === "repo";
     const wasEditing = Boolean(ed.editingId);
+    const wasRepo = ed.originalQuestionSource === "repo";
+    const resolvedId = ed.editingId || rawCustomId || (isRepo ? slugifyExamId(ed.title) : "");
     const meta = {
       title: ed.title,
       description: ed.description,
       subject: ed.subject,
       questionSource: ed.questionSource,
-      customId: !ed.editingId ? rawCustomId || (isRepo ? slugifyExamId(ed.title) : "") : "",
+      customId: !ed.editingId ? resolvedId : "",
       durationMinutes: Math.floor(Number(ed.durationMinutes)),
       marksPerQuestionMilli: toMilli(ed.marksPerQuestion),
       negativeMarkingMilli: toMilli(ed.negativeMarking),
@@ -1237,27 +1614,72 @@ function renderEditor() {
     };
 
     setButtonLoading(saveBtn, true);
+    let uploadedPath = "";
     try {
+      if (isRepo && getGitHubState().mode === "unknown") {
+        await probeGitHubStatus(state.user).catch(() => {});
+      }
+      const autoUpload = isRepo && isGitHubReady();
+      if (autoUpload) {
+        if (!wasEditing) {
+          const existingExam = await getExam(resolvedId, false);
+          if (existingExam) {
+            toast(`An exam with ID "${resolvedId}" already exists. Choose a different Exam ID.`, "danger", 5500);
+            setButtonLoading(saveBtn, false);
+            return;
+          }
+        }
+        const publicPayload = buildPublicRepoPayload(resolvedId, meta, res.questions);
+        const uploaded = await uploadRepoExamFile(resolvedId, publicPayload, { isUpdate: wasEditing }, state.user);
+        uploadedPath = uploaded.path;
+        meta.questionsCommit = sanitizeCommitSha(uploaded.commitSha);
+      }
+
       const savedId = await saveExamWithQuestions(meta, res.questions, ed.editingId);
       const savedQuestions = res.questions;
-      toast(
-        isRepo
-          ? "Saved metadata & answer key to Firebase. Upload the downloaded JSON to GitHub."
-          : wasEditing
-            ? "Exam updated."
-            : "Exam created.",
-        "success",
-        isRepo ? 5500 : 4000
-      );
+
+      let cleanupNote = "";
+      let cleanupWarn = false;
+      if (wasEditing && wasRepo && !isRepo && isGitHubReady()) {
+        try {
+          const removed = await deleteRepoExamFile(ed.editingId, state.user);
+          if (removed.deleted) cleanupNote = " Removed old GitHub JSON file.";
+        } catch (ghErr) {
+          cleanupWarn = true;
+          cleanupNote = ` Could not remove old data/exams/${ed.editingId}.json from GitHub: ${formatError(ghErr)}`;
+        }
+      }
+
+      if (autoUpload) {
+        toast(
+          `${wasEditing ? "Updated" : "Saved"} exam and uploaded ${uploadedPath} to GitHub (no Action triggered — live now).`,
+          "success",
+          5500
+        );
+      } else if (isRepo) {
+        toast(
+          "Saved metadata & answer key to Firebase. Upload the downloaded JSON to data/exams/ on GitHub.",
+          "success",
+          5500
+        );
+      } else {
+        toast(
+          `${wasEditing ? "Exam updated." : "Exam created."}${cleanupNote}`,
+          cleanupWarn ? "warning" : "success",
+          cleanupWarn ? 6500 : 4000
+        );
+      }
+
       state.editor = createBlankEditor();
       await refreshAllData();
       switchTab("exams");
 
-      if (isRepo) {
+      if (isRepo && !autoUpload) {
         const publicPayload = buildPublicRepoPayload(savedId, meta, savedQuestions);
         const jsonText = JSON.stringify(publicPayload, null, 2);
         const fileName = `${savedId}.json`;
         const repoPath = `data/exams/${fileName}`;
+        const gh = getGitHubState();
         downloadFile(fileName, jsonText, "application/json");
 
         const content = el(
@@ -1276,11 +1698,13 @@ function renderEditor() {
           el(
             "ol",
             { class: "validation-list text-sm" },
-            el("li", { text: `Open your GitHub repository → navigate to the data/exams/ folder.` }),
-            el("li", { text: `Upload ${fileName} (Add file → Upload files) and commit to main. Wait ~1 minute for GitHub Pages to finish deploying.` }),
-            meta.status !== "published"
-              ? el("li", { text: "Switch the exam from Draft to Published once the file is live." })
-              : el("li", { text: "Because this exam is already Published, upload the file now so students can load the questions." })
+            el("li", { text: `Open ${gh.repoFull} on GitHub → navigate to the data/exams/ folder.` }),
+            el("li", { text: `Upload ${fileName} and commit to ${gh.branch}. GitHub Actions will be skipped automatically and the site reads the file directly from GitHub.` }),
+            el("li", {
+              text: gh.mode === "static"
+                ? 'Tip: click "Connect GitHub" in the editor next time to auto-upload directly without downloading.'
+                : "Tip: add GITHUB_TOKEN in Settings → Secrets to enable one-click auto-upload next time.",
+            })
           )
         );
         const modal = openModal({
@@ -1303,7 +1727,10 @@ function renderEditor() {
         });
       }
     } catch (err) {
-      toast(formatError(err), "danger", 6000);
+      const msg = uploadedPath
+        ? `Uploaded ${uploadedPath} to GitHub, but saving to Firebase failed: ${formatError(err)} Click Save again to finish.`
+        : formatError(err);
+      toast(msg, "danger", 7000);
       setButtonLoading(saveBtn, false);
     }
   };
@@ -1412,6 +1839,11 @@ function renderEditor() {
             }
           },
         }),
+        el("button", {
+          type: "button",
+          class: "btn btn-secondary btn-sm",
+          onClick: () => openGitHubFilePickerModal(),
+        }, icon("download", 14), el("span", { text: "Load from GitHub" })),
         el("button", {
           type: "button",
           class: "btn btn-ghost btn-sm",
@@ -1609,7 +2041,14 @@ function renderAttempts() {
                 type: "button",
                 class: "btn btn-ghost btn-sm",
                 text: "JSON",
-                onClick: () => downloadFile(`attempt-${att.examId}-${att.uid.slice(0, 8)}.json`, JSON.stringify(att, null, 2), "application/json"),
+                onClick: async () => {
+                  try {
+                    const full = att._compact ? (await getAttempt(att.examId, att.uid)) || att : att;
+                    downloadFile(`attempt-${att.examId}-${att.uid.slice(0, 8)}.json`, JSON.stringify(full, null, 2), "application/json");
+                  } catch (err) {
+                    toast(formatError(err), "danger");
+                  }
+                },
               }),
               resetBtn
             )
@@ -1654,6 +2093,9 @@ function renderAttempts() {
       type: "button",
       class: "btn btn-secondary btn-sm",
       onClick: async () => {
+        if (state.attempts.some((a) => a._compact)) {
+          await refreshAllData().catch(() => {});
+        }
         const targets = getFiltered().filter((a) => a.status === "submitted");
         if (!targets.length) {
           toast("No submitted attempts in the current filter.", "info");
@@ -1913,6 +2355,15 @@ watchAuth({
   mode: "admin",
   onReady: async ({ user, isAdmin }) => {
     state.user = user;
+    if (!githubWatcherBound) {
+      githubWatcherBound = true;
+      onGitHubStateChange(() => {
+        if (state.activeTab === "editor" && typeof activeEditorSyncStorage === "function") {
+          activeEditorSyncStorage();
+        }
+      });
+    }
+    probeGitHubStatus(user).catch(() => {});
     renderHeader($("siteHeader"), {
       user,
       isAdmin,
@@ -1931,22 +2382,49 @@ watchAuth({
       switchTab("editor");
     });
 
-    $("adminRoot").replaceChildren(
-      el(
-        "div",
-        { class: "card row", style: { justifyContent: "center", paddingBlock: "48px" } },
-        el("div", { class: "spinner", "aria-hidden": "true" }),
-        el("span", { class: "muted", text: "Loading admin dashboard..." })
-      )
+    const cached = sessionCacheGet("admin_data", 60000);
+    const usedCache = Boolean(
+      cached &&
+        cached.uid === user.uid &&
+        Array.isArray(cached.exams) &&
+        Array.isArray(cached.attempts) &&
+        Array.isArray(cached.users)
     );
+    if (usedCache) {
+      state.exams = cached.exams;
+      state.attempts = cached.attempts;
+      state.users = cached.users;
+      renderActiveTab();
+    } else {
+      $("adminRoot").replaceChildren(
+        el(
+          "div",
+          { class: "card row", style: { justifyContent: "center", paddingBlock: "48px" } },
+          el("div", { class: "spinner", "aria-hidden": "true" }),
+          el("span", { class: "muted", text: "Loading admin dashboard..." })
+        )
+      );
+    }
 
     requestAnimationFrame(() => updateTabIndicator(tablist));
     try {
       await refreshAllData();
-      renderActiveTab();
+      const editing = state.activeTab === "editor";
+      const activeEl = document.activeElement;
+      const typingInside =
+        activeEl &&
+        $("adminRoot").contains(activeEl) &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(activeEl.tagName);
+      if (!editing && !typingInside) {
+        renderActiveTab();
+      }
     } catch (err) {
-      showAdminError(formatError(err));
-      $("adminRoot").replaceChildren();
+      if (!usedCache) {
+        showAdminError(formatError(err));
+        $("adminRoot").replaceChildren();
+      } else {
+        showAdminError(`Showing cached dashboard — refresh failed: ${formatError(err)}`);
+      }
     }
   },
 });

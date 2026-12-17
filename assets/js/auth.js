@@ -17,12 +17,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { auth, isFirebaseConfigured } from "./firebase-init.js";
 import {
+  getCachedUserProfile,
   listUserAttempts,
   saveStudentGpa,
   subscribePublishedExams,
 } from "./db.js";
 import { performSignOut, watchAuth } from "./guard.js";
-import { sessionCacheGet } from "./state.js";
+import { cacheClear, clearAuthHint, sessionCacheGet } from "./state.js";
 import {
   createEmptyState,
   icon,
@@ -64,6 +65,9 @@ let attemptsByExam = new Map();
 let activeSubject = "All";
 let searchTerm = "";
 let gpaPrompted = false;
+let profileLoaded = false;
+let authVerified = false;
+let activeProfilePromise = null;
 
 function checkThrottle() {
   const now = Date.now();
@@ -332,6 +336,9 @@ function initAuthControls() {
     try {
       await reload(auth.currentUser);
       if (auth.currentUser.emailVerified) {
+        await auth.currentUser.getIdToken(true);
+        clearAuthHint();
+        cacheClear();
         location.reload();
       } else {
         status.className = "banner banner-warning text-xs";
@@ -370,6 +377,8 @@ function initAuthControls() {
   });
 
   $("switchEmailBtn").addEventListener("click", async () => {
+    clearAuthHint();
+    cacheClear();
     if (auth) await signOut(auth);
     showAuthSubView("forms");
   });
@@ -558,8 +567,15 @@ function renderExamCards() {
           class: "btn btn-primary btn-sm",
           disabled: !win.open,
           text: "Start exam",
-          onClick: () => {
-            if (!hasValidGpa(currentProfile) && !currentIsAdmin) {
+          onClick: async () => {
+            if (!authVerified) {
+              location.href = `./exam.html?exam=${encodeURIComponent(exam.id)}`;
+              return;
+            }
+            if (!profileLoaded && activeProfilePromise) {
+              await activeProfilePromise;
+            }
+            if (profileLoaded && !hasValidGpa(currentProfile) && !currentIsAdmin) {
               promptGpa(true);
               return;
             }
@@ -594,10 +610,69 @@ function renderExamCards() {
   );
 }
 
-async function mountStudentHome({ user, profile, isAdmin }) {
+function hydrateCachedHome(uid) {
+  renderSubjectChips();
+  const cachedAttempts = sessionCacheGet(`user_attempts_${uid}`, 180000);
+  if (Array.isArray(cachedAttempts)) {
+    attemptsByExam = new Map(cachedAttempts.map((a) => [a.examId, a]));
+  }
+  const cachedExams = sessionCacheGet("published_exams", 180000);
+  if (Array.isArray(cachedExams) && cachedExams.length) {
+    allPublishedExams = cachedExams;
+    renderExamCards();
+    return true;
+  }
+  renderExamSkeletons($("examGrid"), 6);
+  return false;
+}
+
+function mountStudentHomeHint(hint) {
+  currentUser = hint;
+  currentIsAdmin = hint.isAdmin;
+  const cached = getCachedUserProfile(hint.uid);
+  currentProfile =
+    cached &&
+    typeof cached.email === "string" &&
+    cached.email.toLowerCase() === String(hint.email || "").toLowerCase()
+      ? cached
+      : null;
+  profileLoaded = Boolean(currentProfile);
+  authVerified = false;
+
+  $("authShell").hidden = true;
+  $("homeShell").hidden = false;
+
+  const firstName = sanitizeName(currentProfile?.name || hint.displayName || hint.email).split(" ")[0];
+  $("homeGreeting").textContent = `Welcome, ${firstName}`;
+
+  renderHeader($("siteHeader"), {
+    user: { ...hint, displayName: currentProfile?.name || hint.displayName },
+    isAdmin: hint.isAdmin,
+    active: "home",
+    onSignOut: performSignOut,
+  });
+
+  if (profileLoaded) {
+    renderGpaSummary();
+  } else {
+    $("gpaSummaryBar").hidden = true;
+    $("editGpaBtn").hidden = true;
+  }
+
+  hydrateCachedHome(hint.uid);
+  $("examSearch").oninput = () => {
+    searchTerm = $("examSearch").value;
+    renderExamCards();
+  };
+}
+
+async function mountStudentHome({ user, profile, profilePromise, isAdmin }) {
   currentUser = user;
-  currentProfile = profile;
   currentIsAdmin = isAdmin;
+  authVerified = true;
+  activeProfilePromise = profilePromise;
+  currentProfile = profile;
+  profileLoaded = Boolean(profile);
 
   $("authShell").hidden = true;
   $("homeShell").hidden = false;
@@ -612,31 +687,47 @@ async function mountStudentHome({ user, profile, isAdmin }) {
     onSignOut: performSignOut,
   });
 
-  renderGpaSummary();
-  renderSubjectChips();
-  const cachedAttempts = sessionCacheGet(`user_attempts_${user.uid}`, 120000);
-  if (Array.isArray(cachedAttempts)) {
-    attemptsByExam = new Map(cachedAttempts.map((a) => [a.examId, a]));
-  }
-  const cachedExams = sessionCacheGet("published_exams", 180000);
-  let hasExamsLoaded = false;
-  if (Array.isArray(cachedExams) && cachedExams.length) {
-    allPublishedExams = cachedExams;
-    hasExamsLoaded = true;
-    renderExamCards();
+  const applyConfirmedProfile = (fresh) => {
+    if (!fresh || currentUser?.uid !== user.uid || !authVerified) return;
+    currentProfile = fresh;
+    profileLoaded = true;
+    const confirmedName = sanitizeName(fresh.name || user.displayName || user.email).split(" ")[0];
+    $("homeGreeting").textContent = `Welcome, ${confirmedName}`;
+    if (fresh.name && fresh.name !== user.displayName) {
+      renderHeader($("siteHeader"), {
+        user: { ...user, displayName: fresh.name },
+        isAdmin,
+        active: "home",
+        onSignOut: performSignOut,
+      });
+    }
+    renderGpaSummary();
+    if (!hasValidGpa(fresh) && !isAdmin && !gpaPrompted) {
+      gpaPrompted = true;
+      promptGpa(true);
+    }
+  };
+
+  if (profileLoaded) {
+    renderGpaSummary();
+    if (!hasValidGpa(profile) && !isAdmin && !gpaPrompted) {
+      gpaPrompted = true;
+      promptGpa(true);
+    }
   } else {
-    renderExamSkeletons($("examGrid"), 6);
+    $("gpaSummaryBar").hidden = true;
+    $("editGpaBtn").hidden = true;
+    if (profilePromise) {
+      profilePromise.then(applyConfirmedProfile);
+    }
   }
+
+  let hasExamsLoaded = hydrateCachedHome(user.uid);
 
   $("examSearch").oninput = () => {
     searchTerm = $("examSearch").value;
     renderExamCards();
   };
-
-  if (!hasValidGpa(profile) && !isAdmin && !gpaPrompted) {
-    gpaPrompted = true;
-    promptGpa(true);
-  }
 
   // Load user attempts and subscribe to published exams in parallel (no waterfall).
   listUserAttempts(user.uid)
@@ -690,16 +781,25 @@ watchAuth({
     $("signInFormErr").textContent = msg;
     $("signInFormErr").hidden = false;
   },
+  onHint: mountStudentHomeHint,
   onSignedOut: () => {
     if (examsUnsub) {
       examsUnsub();
       examsUnsub = null;
     }
+    authVerified = false;
+    profileLoaded = false;
+    activeProfilePromise = null;
+    currentUser = null;
+    currentProfile = null;
+    gpaPrompted = false;
     $("authShell").hidden = false;
     $("homeShell").hidden = true;
     showAuthSubView("forms");
   },
   onUnverified: (user) => {
+    authVerified = false;
+    profileLoaded = false;
     renderVerifyView(user);
   },
   onReady: mountStudentHome,

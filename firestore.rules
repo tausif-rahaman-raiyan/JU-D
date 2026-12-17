@@ -40,7 +40,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerified() &&
-        request.auth.token.email == 'tausifrahamanraiyan6565@gmail.com';
+        request.auth.token.email.lower() == 'tausifrahamanraiyan6565@gmail.com';
     }
 
     function isOwner(uid) {
@@ -81,6 +81,12 @@ service cloud.firestore {
         v.size() >= 17 &&
         v.size() <= 200 &&
         v.matches('^data/exams/[a-zA-Z0-9_\\-]+\\.json$');
+    }
+
+    function isValidCommitSha(v) {
+      return v is string &&
+        v.size() == 40 &&
+        v.matches('^[0-9a-f]{40}$');
     }
 
     function isValidSubject(v) {
@@ -127,6 +133,7 @@ service cloud.firestore {
 
     function isPublishedExam(examId) {
       return exists(/databases/$(database)/documents/exams/$(examId)) &&
+        'status' in get(/databases/$(database)/documents/exams/$(examId)).data &&
         get(/databases/$(database)/documents/exams/$(examId)).data.status == 'published';
     }
 
@@ -136,6 +143,7 @@ service cloud.firestore {
 
     function hasSubmittedAttempt(examId, uid) {
       return hasAttempt(examId, uid) &&
+        'status' in get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data &&
         get(/databases/$(database)/documents/attempts/$(examId + '_' + uid)).data.status == 'submitted';
     }
 
@@ -143,7 +151,7 @@ service cloud.firestore {
       return d.keys().hasAll(['name', 'email', 'role', 'attemptsStarted', 'createdAt', 'lastLoginAt']) &&
         d.keys().hasOnly(['name', 'email', 'role', 'photoURL', 'attemptsStarted', 'createdAt', 'lastLoginAt']) &&
         d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
-        isValidEmail(d.email) && d.email == request.auth.token.email &&
+        isValidEmail(d.email) && d.email.lower() == request.auth.token.email.lower() &&
         d.role == (isAdmin() ? 'admin' : 'student') &&
         (!('photoURL' in d) || d.photoURL == null || isValidUrl(d.photoURL)) &&
         d.attemptsStarted == false &&
@@ -157,7 +165,7 @@ service cloud.firestore {
         incoming().lastLoginAt == request.time &&
         (!changed.hasAny(['photoURL']) || incoming().photoURL == null || isValidUrl(incoming().photoURL)) &&
         (!changed.hasAny(['name']) || (
-          existing().attemptsStarted != true &&
+          (!('attemptsStarted' in existing()) || existing().attemptsStarted != true) &&
           incoming().name is string &&
           incoming().name.size() >= 1 &&
           incoming().name.size() <= 120
@@ -173,7 +181,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ]) &&
         d.keys().hasOnly([
-          'title', 'description', 'subject', 'questionSource', 'questionsPath',
+          'title', 'description', 'subject', 'questionSource', 'questionsPath', 'questionsCommit',
           'durationMinutes', 'totalQuestions', 'marksPerQuestionMilli',
           'marksPerQuestion', 'negativeMarkingMilli', 'negativeMarking',
           'totalMarksMilli', 'totalMarks', 'shuffleQuestions', 'shuffleOptions',
@@ -188,6 +196,9 @@ service cloud.firestore {
           ('questionsPath' in d && isValidRepoQuestionsPath(d.questionsPath))) &&
         (('questionSource' in d && d.questionSource == 'repo') ||
           !('questionsPath' in d) || d.questionsPath == null) &&
+        (!('questionsCommit' in d) || d.questionsCommit == null || isValidCommitSha(d.questionsCommit)) &&
+        (('questionSource' in d && d.questionSource == 'repo') ||
+          !('questionsCommit' in d) || d.questionsCommit == null) &&
         d.durationMinutes is int && d.durationMinutes >= 1 && d.durationMinutes <= 600 &&
         d.totalQuestions is int && d.totalQuestions >= 1 && d.totalQuestions <= 500 &&
         d.marksPerQuestionMilli is int && d.marksPerQuestionMilli >= 1 && d.marksPerQuestionMilli <= 100000 &&
@@ -204,7 +215,11 @@ service cloud.firestore {
         (d.startAt == null || d.startAt is timestamp) &&
         (d.endAt == null || d.endAt is timestamp) &&
         d.updatedAt == request.time &&
-        (isCreate ? d.createdAt == request.time : d.createdAt == existing().createdAt);
+        (isCreate
+          ? d.createdAt == request.time
+          : (('createdAt' in existing() && existing().createdAt is timestamp)
+              ? d.createdAt == existing().createdAt
+              : d.createdAt == request.time));
     }
 
     function isValidQuestion(d, qid) {
@@ -247,19 +262,22 @@ service cloud.firestore {
       let exam = get(/databases/$(database)/documents/exams/$(d.examId)).data;
       return exists(/databases/$(database)/documents/exams/$(d.examId)) &&
         (isAdmin() || (
+          'status' in exam &&
           exam.status == 'published' &&
-          (exam.startAt == null || request.time >= exam.startAt) &&
-          (exam.endAt == null || request.time <= exam.endAt)
+          (!('startAt' in exam) || exam.startAt == null || request.time >= exam.startAt) &&
+          (!('endAt' in exam) || exam.endAt == null || request.time <= exam.endAt)
         )) &&
-        d.durationMinutes == exam.durationMinutes &&
-        d.marksPerQuestionMilli == exam.marksPerQuestionMilli &&
-        d.negativeMarkingMilli == exam.negativeMarkingMilli &&
-        d.totalMarksMilli == exam.totalMarksMilli;
+        'durationMinutes' in exam && d.durationMinutes == exam.durationMinutes &&
+        'marksPerQuestionMilli' in exam && d.marksPerQuestionMilli == exam.marksPerQuestionMilli &&
+        'negativeMarkingMilli' in exam && d.negativeMarkingMilli == exam.negativeMarkingMilli &&
+        'totalMarksMilli' in exam && d.totalMarksMilli == exam.totalMarksMilli;
     }
 
     function isValidAttemptGpaBinding(d) {
       let afterUser = getAfter(/databases/$(database)/documents/users/$(d.uid)).data;
-      return afterUser.attemptsStarted == true && (
+      return existsAfter(/databases/$(database)/documents/users/$(d.uid)) &&
+        'attemptsStarted' in afterUser &&
+        afterUser.attemptsStarted == true && (
         (d.gpaSnapshot == null && isAdmin()) ||
         (d.gpaSnapshot != null &&
           isValidGpaSnapshot(d.gpaSnapshot) &&
@@ -294,7 +312,7 @@ service cloud.firestore {
         d.examTitle is string && d.examTitle.size() <= 200 &&
         d.examSubject is string && d.examSubject.size() <= 80 &&
         d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
-        d.email == request.auth.token.email &&
+        d.email is string && d.email.size() <= 254 && d.email.lower() == request.auth.token.email.lower() &&
         d.status == 'in_progress' &&
         d.shuffleSeed is int && d.shuffleSeed >= 0 &&
         d.order is list && d.order.size() >= 1 && d.order.size() <= 500 && d.order[0] is string &&
@@ -316,6 +334,9 @@ service cloud.firestore {
 
     function isValidAttemptAutosave() {
       let d = incoming();
+      let prevTabs = ('tabSwitchCount' in existing() && existing().tabSwitchCount is int)
+        ? existing().tabSwitchCount
+        : 0;
       return d.diff(existing()).affectedKeys().hasOnly([
           'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount', 'updatedAt'
         ]) &&
@@ -324,13 +345,16 @@ service cloud.firestore {
         d.marked is list && d.marked.size() <= 500 &&
         d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
         d.tabSwitchCount is int &&
-        d.tabSwitchCount >= existing().tabSwitchCount &&
+        d.tabSwitchCount >= prevTabs &&
         d.tabSwitchCount <= 10000 &&
         d.updatedAt == request.time;
     }
 
     function isValidAttemptSubmit() {
       let d = incoming();
+      let prevTabs = ('tabSwitchCount' in existing() && existing().tabSwitchCount is int)
+        ? existing().tabSwitchCount
+        : 0;
       return d.status == 'submitted' &&
         d.diff(existing()).affectedKeys().hasOnly([
           'answers', 'marked', 'timeSpentPerQuestion', 'tabSwitchCount',
@@ -341,7 +365,7 @@ service cloud.firestore {
         d.marked is list && d.marked.size() <= 500 &&
         d.timeSpentPerQuestion is map && d.timeSpentPerQuestion.size() <= 500 &&
         d.tabSwitchCount is int &&
-        d.tabSwitchCount >= existing().tabSwitchCount &&
+        d.tabSwitchCount >= prevTabs &&
         d.tabSwitchCount <= 10000 &&
         d.timeTakenSeconds is int && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 86400 &&
         d.autoSubmitted is bool &&
@@ -349,14 +373,16 @@ service cloud.firestore {
         d.submittedAt == request.time &&
         d.updatedAt == request.time &&
         ((withinGraceWindow() && d.lateSubmit == false) ||
-          (d.lateSubmit == true && d.autoSubmitted == true && d.answers == existing().answers));
+          (d.lateSubmit == true && d.autoSubmitted == true && 'answers' in existing() && d.answers == existing().answers));
     }
 
     function isValidGradeWrite(isStudent) {
       let d = incoming();
-      let expectedGpa = existing().gpaSnapshot != null ? existing().gpaSnapshot.gpaMarksMilli : 0;
+      let expectedGpa = ('gpaSnapshot' in existing() && existing().gpaSnapshot != null && 'gpaMarksMilli' in existing().gpaSnapshot)
+        ? existing().gpaSnapshot.gpaMarksMilli
+        : 0;
       let examMax = existing().totalMarksMilli;
-      return d.diff(existing()).affectedKeys().hasOnly([
+      return 'totalMarksMilli' in existing() && d.diff(existing()).affectedKeys().hasOnly([
           'correct', 'wrong', 'skipped', 'rawExamMilli', 'examMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'accuracy',
           'results', 'subjectBreakdown', 'questionsSnapshot', 'verified',
@@ -442,7 +468,7 @@ service cloud.firestore {
           isOwner(uid) && isValidUserLoginSync()
         ) || (
           isOwner(uid) &&
-          existing().attemptsStarted != true &&
+          (!('attemptsStarted' in existing()) || existing().attemptsStarted != true) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['gpa']) &&
           isValidGpa(incoming().gpa) &&
           incoming().gpa.savedAt == request.time
@@ -459,7 +485,7 @@ service cloud.firestore {
       allow get: if isAdmin() || (
         isVerified() && (
           resource == null ||
-          existing().status == 'published' ||
+          ('status' in existing() && existing().status == 'published') ||
           hasAttempt(examId, request.auth.uid)
         )
       );
@@ -521,7 +547,7 @@ service cloud.firestore {
             isValidId(attemptId) &&
             isValidId(request.auth.uid) &&
             attemptId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')) ||
-          (resource != null && existing().uid == request.auth.uid)
+          (resource != null && 'uid' in existing() && existing().uid == request.auth.uid)
         )
       );
       allow list: if (
@@ -534,16 +560,20 @@ service cloud.firestore {
         );
       allow create: if isVerified() && isValidAttemptCreate(incoming(), attemptId);
       allow update: if (
+          'uid' in existing() && 'status' in existing() &&
           isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptAutosave()
         ) || (
+          'uid' in existing() && 'status' in existing() &&
           isOwner(existing().uid) && existing().status == 'in_progress' && isValidAttemptSubmit()
         ) || (
+          'uid' in existing() && 'status' in existing() &&
           isOwner(existing().uid) &&
           existing().status == 'submitted' &&
           !('gradedAt' in existing()) &&
           isValidGradeWrite(true)
         ) || (
           isAdmin() &&
+          'status' in existing() &&
           existing().status == 'submitted' &&
           isValidGradeWrite(false)
         );
