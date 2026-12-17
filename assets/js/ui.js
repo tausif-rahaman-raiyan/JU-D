@@ -894,7 +894,7 @@ export function renderReviewSection(container, snapshot, markedIds = []) {
 
       const details = el(
         "details",
-        { class: "review-card", open: filtered.length <= 10 },
+        { class: "review-card", open: true },
         el(
           "summary",
           { class: "review-summary" },
