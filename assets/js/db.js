@@ -1181,6 +1181,9 @@ export async function ensureSubmittedExamKeyAccess(examId, uid, attemptId) {
   if (!attempt || attempt.uid !== uid || attempt.examId !== examId || attempt.status !== "submitted") {
     throw new Error("Answer keys are available only after your own exam attempt has been submitted.");
   }
+  // Admins can read protected keys directly under the admin Rules branch;
+  // do not try to write a marker under another student's user document.
+  if (auth?.currentUser?.uid !== uid) return true;
   const markerPath = `users/${uid}/submittedExams/${examId}`;
   await fsRun(OperationType.WRITE, markerPath, () =>
     setDoc(doc(db, "users", uid, "submittedExams", examId), { uid, examId, attemptId, submittedAt: serverTimestamp() })
