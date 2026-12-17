@@ -882,6 +882,11 @@ export async function saveExamWithQuestions(meta, questions, editingId = null) {
           },
           subject: (q.subject && String(q.subject).trim() ? String(q.subject).trim() : meta.subject).slice(0, LIMITS.MAX_SUBJECT),
           image: safeImage || null,
+          images: Array.isArray(q.images) ? q.images.map(sanitizeHttpUrl).filter(Boolean) : [],
+          optionImages: Object.fromEntries(["A", "B", "C", "D"].map((key) => [
+            key,
+            (Array.isArray(q.optionImages?.[key]) ? q.optionImages[key] : []).map(sanitizeHttpUrl).filter(Boolean),
+          ])),
           order: i + j,
         });
       });
