@@ -1164,10 +1164,10 @@ function showStartGate() {
     return;
   }
 
-  startBtn.disabled = false;
   if (!startBtn) {
     throw new Error("Exam start button is missing from exam.html (confirmStartBtn). Please refresh the page.");
   }
+  startBtn.disabled = false;
   startBtn.addEventListener("click", async () => {
     setButtonLoading(startBtn, true);
     try {
