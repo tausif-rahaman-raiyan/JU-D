@@ -15,8 +15,7 @@ service cloud.firestore {
      && request.resource.data.email == resource.data.email
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','photoURL','lastLoginAt','gpa'])
      && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['gpa'])
-       || (!resource.data.keys().hasAny(['gpa'])
-         && !exists(/databases/$(database)/documents/attempts/first_attempt_marker_$(uid)))));
+       || !resource.data.keys().hasAny(['gpa'])));
    allow delete: if false;
   }
   match /exams/{examId} {

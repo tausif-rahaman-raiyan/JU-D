@@ -1,8 +1,1 @@
-{
- "indexes": [
-  {"collectionGroup":"exams","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"subject","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-  {"collectionGroup":"attempts","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"submittedAt","order":"DESCENDING"}]},
-  {"collectionGroup":"entries","queryScope":"COLLECTION","fields":[{"fieldPath":"totalMarksMilli","order":"DESCENDING"},{"fieldPath":"timeTakenSeconds","order":"ASCENDING"},{"fieldPath":"submittedAt","order":"ASCENDING"}]}
- ],
- "fieldOverrides":[]
-}
+{"indexes":[{"collectionGroup":"exams","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},{"collectionGroup":"attempts","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"submittedAt","order":"DESCENDING"}]},{"collectionGroup":"entries","queryScope":"COLLECTION","fields":[{"fieldPath":"score","order":"DESCENDING"},{"fieldPath":"timeTakenSeconds","order":"ASCENDING"}]}],"fieldOverrides":[]}
