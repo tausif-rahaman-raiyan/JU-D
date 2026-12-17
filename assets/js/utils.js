@@ -559,3 +559,38 @@ export function formatError(err) {
   }
   return inner || "Something went wrong. Please try again.";
 }
+
+/**
+ * Safely renders plain text mixed with Markdown/HTML image references.
+ * Supported: ![alt](https://...), <img src="https://...">, and standalone image URLs.
+ * All text is inserted as text nodes; arbitrary HTML is never executed.
+ */
+export function appendRichContent(target, value, options = {}) {
+  const raw = String(value ?? "");
+  const imageClass = options.imageClass || "rich-content-image";
+  const pattern = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)|<img\b[^>]*?src\s*=\s*["'](https?:\/\/[^"']+)["'][^>]*>|https?:\/\/[^\s<>"']+\.(?:png|jpe?g|gif|webp|avif)(?:\?[^\s<>"']*)?/gi;
+  let cursor = 0;
+  let match;
+  while ((match = pattern.exec(raw))) {
+    if (match.index > cursor) target.append(document.createTextNode(raw.slice(cursor, match.index)));
+    const url = match[2] || match[3] || match[0];
+    const alt = match[1] || "Question illustration";
+    const safe = sanitizeHttpUrl(url.replace(/[),.;]+$/, ""));
+    if (safe) {
+      const img = document.createElement("img");
+      img.className = imageClass;
+      img.src = safe;
+      img.alt = alt;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => img.replaceWith(document.createTextNode("[Image unavailable]")), { once: true });
+      target.append(img);
+    } else {
+      target.append(document.createTextNode(match[0]));
+    }
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < raw.length) target.append(document.createTextNode(raw.slice(cursor)));
+  return target;
+}
