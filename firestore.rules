@@ -316,7 +316,7 @@ service cloud.firestore {
         ]) &&
         isValidId(d.examId) &&
         isValidId(d.uid) &&
-        attemptId.matches('^' + d.examId + '_' + d.uid + '_[a-zA-Z0-9]+ &&
+        attemptId.matches('^' + d.examId + '_' + d.uid + '_[a-zA-Z0-9]+$') &&
         d.uid == request.auth.uid &&
         d.examTitle is string && d.examTitle.size() <= 200 &&
         d.examSubject is string && d.examSubject.size() <= 80 &&
@@ -553,7 +553,7 @@ service cloud.firestore {
           (resource == null &&
             isValidId(attemptId) &&
             isValidId(request.auth.uid) &&
-            attemptId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '(_[a-zA-Z0-9]+)?) ||
+            attemptId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '(_[a-zA-Z0-9]+)?$')) ||
           (resource != null && 'uid' in existing() && existing().uid == request.auth.uid)
         )
       );
