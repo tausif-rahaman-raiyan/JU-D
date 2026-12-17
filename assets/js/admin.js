@@ -1199,7 +1199,7 @@ function renderEditor() {
       const msg = gh.configError
         ? gh.configError
         : gh.mode === "server"
-          ? `Server auto-upload is not configured yet. Add GITHUB_TOKEN in Settings → Secrets (fine-grained token scoped to ${gh.repoFull} with Contents: Read and write). Until then, saving downloads the public JSON file for manual upload.`
+          ? `Server auto-upload is not configured yet. Add GH_TOKEN (or REPO_SYNC_TOKEN) in Settings → Secrets (AI Studio secret names cannot start with GITHUB_). Fine-grained token scoped to ${gh.repoFull} with Contents: Read and write.`
           : `Could not verify GitHub connection. Saving downloads the public JSON file for data/exams/${previewId}.json.`;
       repoInfoBanner.replaceChildren(makeTextWrap("info", msg), recheckBtn);
     }
@@ -1703,7 +1703,7 @@ function renderEditor() {
             el("li", {
               text: gh.mode === "static"
                 ? 'Tip: click "Connect GitHub" in the editor next time to auto-upload directly without downloading.'
-                : "Tip: add GITHUB_TOKEN in Settings → Secrets to enable one-click auto-upload next time.",
+                : "Tip: add GH_TOKEN in Settings → Secrets to enable one-click auto-upload next time.",
             })
           )
         );

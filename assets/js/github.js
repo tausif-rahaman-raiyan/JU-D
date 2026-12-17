@@ -326,7 +326,7 @@ export async function connectGitHubWithFirebase(user) {
       result = await reauthenticateWithPopup(user, provider);
     } else if (err?.code === "auth/operation-not-allowed") {
       throw new Error(
-        "GitHub sign-in is not enabled in Firebase Authentication yet. Enable GitHub under Authentication → Sign-in method (or use the server GITHUB_TOKEN in AI Studio)."
+        "GitHub sign-in is not enabled in Firebase Authentication yet. Enable GitHub under Authentication → Sign-in method (or use the server GH_TOKEN in AI Studio)."
       );
     } else if (err?.code === "auth/credential-already-in-use") {
       throw new Error(
@@ -530,7 +530,7 @@ export async function uploadRepoExamFile(examId, publicPayload, opts = {}, user 
 
   if (ghState.mode === "server") {
     if (!ghState.configured) {
-      throw new Error("GITHUB_TOKEN is not configured on the server.");
+      throw new Error("GH_TOKEN is not configured on the server. Add GH_TOKEN in Settings → Secrets.");
     }
     const resp = await serverApiFetch("/file", user, {
       method: "PUT",
@@ -602,7 +602,7 @@ export async function deleteRepoExamFile(examId, user = null) {
 
   if (ghState.mode === "server") {
     if (!ghState.configured) {
-      throw new Error("GITHUB_TOKEN is not configured on the server.");
+      throw new Error("GH_TOKEN is not configured on the server. Add GH_TOKEN in Settings → Secrets.");
     }
     const resp = await serverApiFetch(`/file?id=${encodeURIComponent(examId)}`, user, {
       method: "DELETE",

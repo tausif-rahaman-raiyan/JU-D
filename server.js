@@ -225,19 +225,37 @@ async function requireVerifiedAdmin(req, res, next) {
 }
 
 function getGitHubConfig() {
-  const token = (process.env.GITHUB_TOKEN || '').trim();
-  const repoFull = (process.env.GITHUB_REPO || DEFAULT_GITHUB_REPO).trim();
-  const branch = (process.env.GITHUB_BRANCH || DEFAULT_GITHUB_BRANCH).trim();
+  const token = (
+    process.env.GH_TOKEN ||
+    process.env.GH_PAT ||
+    process.env.REPO_SYNC_TOKEN ||
+    process.env.GIT_PAT ||
+    process.env.GH_ACCESS_TOKEN ||
+    process.env.GITHUB_TOKEN ||
+    ''
+  ).trim();
+  const repoFull = (
+    process.env.GH_REPO ||
+    process.env.REPO_NAME ||
+    process.env.GITHUB_REPO ||
+    DEFAULT_GITHUB_REPO
+  ).trim();
+  const branch = (
+    process.env.GH_BRANCH ||
+    process.env.REPO_BRANCH ||
+    process.env.GITHUB_BRANCH ||
+    DEFAULT_GITHUB_BRANCH
+  ).trim();
 
   if (!REPO_RE.test(repoFull)) {
-    return { token: '', owner: '', repo: '', branch: '', repoFull: '', error: 'GITHUB_REPO must be formatted as owner/repo.' };
+    return { token: '', owner: '', repo: '', branch: '', repoFull: '', error: 'Repository name must be formatted as owner/repo (e.g. tausif-rahaman-raiyan/JU-D).' };
   }
   const [owner, repo] = repoFull.split('/');
   if (!owner || !repo || owner === '.' || owner === '..' || repo === '.' || repo === '..') {
-    return { token: '', owner: '', repo: '', branch: '', repoFull: '', error: 'GITHUB_REPO contains invalid path segments.' };
+    return { token: '', owner: '', repo: '', branch: '', repoFull: '', error: 'Repository name contains invalid path segments.' };
   }
   if (!BRANCH_RE.test(branch) || branch.includes('..') || branch.startsWith('/') || branch.endsWith('/') || branch.includes('//')) {
-    return { token: '', owner: '', repo: '', branch: '', repoFull: '', error: 'GITHUB_BRANCH contains invalid characters.' };
+    return { token: '', owner: '', repo: '', branch: '', repoFull: '', error: 'Branch name contains invalid characters.' };
   }
   return { token, owner, repo, branch, repoFull: `${owner}/${repo}`, error: null };
 }
@@ -382,13 +400,13 @@ function mapGitHubFailure(status, fallbackMsg) {
   if (status === 401 || status === 403) {
     return makeHttpError(
       502,
-      'GitHub rejected the configured GITHUB_TOKEN. Verify the token is valid and has "Contents: Read and write" permission on this repository.'
+      'GitHub rejected the configured token (GH_TOKEN). Verify the token is valid and has "Contents: Read and write" permission on this repository.'
     );
   }
   if (status === 404) {
     return makeHttpError(
       404,
-      'Repository, branch, or file not found on GitHub. Check GITHUB_REPO, GITHUB_BRANCH, and token repository access.'
+      'Repository, branch, or file not found on GitHub. Check repository name, branch, and token repository access.'
     );
   }
   if (status === 409) {
@@ -537,7 +555,7 @@ githubRouter.put('/file', async (req, res) => {
   if (cfg.error) return res.status(500).json({ error: cfg.error });
   if (!cfg.token) {
     return res.status(503).json({
-      error: 'GITHUB_TOKEN is not configured on this server. Add it in Settings > Secrets to enable auto-upload.',
+      error: 'GitHub sync token is not configured on this server. Add GH_TOKEN (or REPO_SYNC_TOKEN) in Settings > Secrets to enable auto-upload.',
     });
   }
   const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
@@ -595,7 +613,7 @@ githubRouter.delete('/file', async (req, res) => {
   const cfg = getGitHubConfig();
   if (cfg.error) return res.status(500).json({ error: cfg.error });
   if (!cfg.token) {
-    return res.status(503).json({ error: 'GITHUB_TOKEN is not configured on this server.' });
+    return res.status(503).json({ error: 'GitHub sync token is not configured on this server. Add GH_TOKEN in Settings > Secrets.' });
   }
   const id = typeof req.query.id === 'string' ? req.query.id.trim() : '';
   if (!isValidExamId(id)) {
