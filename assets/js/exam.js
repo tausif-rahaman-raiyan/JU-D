@@ -362,7 +362,8 @@ function updateQuestionCard(idx) {
   ref.markedChip.hidden = !isMarked;
   ref.markBtn.textContent = isMarked ? "Unmark" : "Mark for review";
   ref.markBtn.setAttribute("aria-pressed", String(isMarked));
-  ref.clearBtn.disabled = !selectedKey;
+  // A selected answer is final: no changing or clearing it during this attempt.
+  ref.clearBtn.hidden = true;
 
   for (let j = 0; j < ref.displayedOrder.length; j += 1) {
     const canonicalKey = ref.displayedOrder[j];
@@ -373,6 +374,7 @@ function updateQuestionCard(idx) {
     const strikeBtn = ref.strikeBtns[j];
     if (optBtn) {
       optBtn.setAttribute("aria-checked", String(isSelected));
+      optBtn.disabled = Boolean(selectedKey);
       optBtn.classList.toggle("is-struck", isStruck);
     }
     if (strikeBtn) {
@@ -478,7 +480,8 @@ function selectOptionFor(idx, canonicalKey) {
   const qid = state.order[idx];
   if (!qid) return;
   setActiveIndex(idx, { scroll: false });
-  if (state.answers[qid] === canonicalKey) return;
+  // One-time selection lock: once any option is chosen, every option stays locked.
+  if (state.answers[qid]) return;
   state.answers[qid] = canonicalKey;
   updateQuestionCard(idx);
   updateProgressAndPalette();
@@ -621,7 +624,8 @@ function renderAllQuestions() {
       type: "button",
       class: "btn btn-ghost btn-sm",
       text: "Clear",
-      disabled: !selectedKey,
+      hidden: true,
+      disabled: true,
       onClick: () => clearOptionFor(idx),
     });
 
