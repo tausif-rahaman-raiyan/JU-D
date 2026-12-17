@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="./assets/css/tokens.css">
   <link rel="stylesheet" href="./assets/css/base.css">
   <link rel="stylesheet" href="./assets/css/components.css">
-  <link rel="stylesheet" href="./assets/css/leaderboard.css?v=20261217-best-attempts">
+  <link rel="stylesheet" href="./assets/css/leaderboard.css?v=20261217-podium-category-filters">
   <script>
     (function () {
       try {
@@ -65,6 +65,17 @@
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-board-tab="overall">All Exams (Overall)</button>
           <span class="tab-indicator" aria-hidden="true"></span>
         </div>
+        <select id="categorySelect" class="select" aria-label="Filter by subject">
+          <option value="all">All</option>
+          <option value="previous">Previous year question</option>
+          <option value="botany">Botany</option>
+          <option value="zoology">Zoology</option>
+          <option value="chem1">Chem 1st</option>
+          <option value="chem2">Chem 2nd</option>
+          <option value="iq">IQ</option>
+          <option value="bengali">Bengali</option>
+          <option value="english">English</option>
+        </select>
         <select id="examSelect" class="select" aria-label="Select exam"></select>
       </div>
 
@@ -76,6 +87,6 @@
   </div>
 
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="./assets/js/leaderboard.js?v=20261217-best-attempts-v4"></script>
+  <script type="module" src="./assets/js/leaderboard.js?v=20261217-podium-category-filters-v1"></script>
 </body>
 </html>
