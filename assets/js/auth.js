@@ -448,7 +448,7 @@ function renderGpaSummary() {
 function renderSubjectChips() {
   const wrap = $("subjectChips");
   if (!wrap) return;
-  const filters = ["All", ...SUBJECTS];
+  const filters = ["All", "Previous year question", ...SUBJECTS.filter((label) => label !== "Previous year question")];
   wrap.replaceChildren(
     ...filters.map((label) =>
       el("button", {
