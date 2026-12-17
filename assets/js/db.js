@@ -8,6 +8,7 @@
  *   navigation avoids redundant Firestore round trips.
  * - Routes every Firestore failure through handleFirestoreError with OperationType and path.
  */
+import { updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   Timestamp,
   collection,
@@ -255,6 +256,60 @@ export async function getUserProfile(uid) {
   const path = `users/${uid}`;
   const snap = await fsRun(OperationType.GET, path, () => getDoc(doc(db, "users", uid)));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+/**
+ * Update the signed-in student's public profile and synchronize existing leaderboard rows.
+ * Scores and attempt snapshots are never modified.
+ * @param {{name:string, photoURL:string|null}} profile
+ */
+export async function updateUserProfile(profile) {
+  const user = auth?.currentUser;
+  if (!user) throw new Error("Please sign in before editing your profile.");
+  const name = sanitizeName(profile?.name);
+  if (!name || name.length > 120) throw new Error("Name must be between 1 and 120 characters.");
+  const rawPhoto = typeof profile?.photoURL === "string" ? profile.photoURL.trim() : "";
+  const photoURL = rawPhoto ? sanitizeHttpUrl(rawPhoto) : null;
+  if (rawPhoto && !photoURL) throw new Error("Enter a valid HTTP or HTTPS profile image URL.");
+
+  await updateProfile(user, { displayName: name, photoURL });
+  await fsRun(OperationType.UPDATE, `users/${user.uid}`, () =>
+    updateDoc(doc(db, "users", user.uid), { name, photoURL })
+  );
+
+  const cached = sessionCacheGet(`profile_${user.uid}`, PROFILE_CACHE_TTL_MS);
+  sessionCacheSet(`profile_${user.uid}`, {
+    ...(cached || { id: user.uid, email: user.email, role: user.email === ADMIN_EMAIL ? "admin" : "student" }),
+    name,
+    photoURL,
+  });
+
+  let syncedEntries = 0;
+  let failedEntries = 0;
+  const exams = await listPublishedExams(false);
+  for (const exam of exams) {
+    try {
+      const entries = await fsRun(OperationType.LIST, `leaderboard/${exam.id}/entries`, () =>
+        getDocs(query(
+          collection(db, "leaderboard", exam.id, "entries"),
+          where("totalScoreMilli", ">=", 0),
+          limit(100)
+        ))
+      );
+      const own = entries.docs.find((entry) => entry.id === user.uid);
+      if (own) {
+        await fsRun(OperationType.UPDATE, `leaderboard/${exam.id}/entries/${user.uid}`, () =>
+          updateDoc(own.ref, { name, photoURL })
+        );
+        syncedEntries += 1;
+      }
+    } catch {
+      failedEntries += 1;
+    }
+  }
+  cacheClear("admin_data");
+  for (const exam of exams) cacheClear(`lb_${exam.id}`);
+  return { name, photoURL, syncedEntries, failedEntries };
 }
 
 /**
