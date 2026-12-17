@@ -1220,8 +1220,6 @@ function renderEditor() {
   const negInput = el("input", { class: "input mono", type: "number", min: "0", max: "100", step: "0.001", value: ed.negativeMarking });
   const startInput = el("input", { class: "input", type: "datetime-local", value: ed.startAt });
   const endInput = el("input", { class: "input", type: "datetime-local", value: ed.endAt });
-  const shufQ = el("input", { type: "checkbox", checked: ed.shuffleQuestions });
-  const shufO = el("input", { type: "checkbox", checked: ed.shuffleOptions });
   const instrInput = el("textarea", { class: "textarea", style: { minHeight: "84px" }, placeholder: "One instruction per line (optional)..." }, ed.instructions);
 
   titleInput.oninput = () => {
@@ -1252,8 +1250,6 @@ function renderEditor() {
   negInput.oninput = () => { ed.negativeMarking = negInput.value; refreshComputedAndValidation(); };
   startInput.onchange = () => { ed.startAt = startInput.value; };
   endInput.onchange = () => { ed.endAt = endInput.value; };
-  shufQ.onchange = () => { ed.shuffleQuestions = shufQ.checked; };
-  shufO.onchange = () => { ed.shuffleOptions = shufO.checked; };
   instrInput.oninput = () => { ed.instructions = instrInput.value; };
   syncStorageUi();
 
@@ -1605,8 +1601,8 @@ function renderEditor() {
       durationMinutes: Math.floor(Number(ed.durationMinutes)),
       marksPerQuestionMilli: toMilli(ed.marksPerQuestion),
       negativeMarkingMilli: toMilli(ed.negativeMarking),
-      shuffleQuestions: ed.shuffleQuestions,
-      shuffleOptions: ed.shuffleOptions,
+      shuffleQuestions: false,
+      shuffleOptions: false,
       status: ed.status,
       instructions: ed.instructions.split("\n").map((s) => s.trim()).filter(Boolean),
       startAtMs: startMs || null,
@@ -1799,12 +1795,6 @@ function renderEditor() {
       "div",
       { class: "form-grid" },
       el("div", { class: "field" }, el("label", { class: "field-label", text: "End window (optional)" }), endInput),
-      el(
-        "div",
-        { class: "row-wrap", style: { alignSelf: "end", paddingBottom: "10px" } },
-        el("label", { class: "toggle-row" }, shufQ, el("span", { text: "Shuffle questions" })),
-        el("label", { class: "toggle-row" }, shufO, el("span", { text: "Shuffle options" }))
-      ),
       el("div", { class: "field form-span-2" }, el("label", { class: "field-label", text: "Instructions (one per line)" }), instrInput)
     ),
     el("hr", { class: "section-divider" }),
@@ -1860,8 +1850,8 @@ function renderEditor() {
                 durationMinutes: Number(ed.durationMinutes) || 50,
                 marksPerQuestionMilli: toMilli(ed.marksPerQuestion || "1.125"),
                 negativeMarkingMilli: toMilli(ed.negativeMarking || "0.25"),
-                shuffleQuestions: ed.shuffleQuestions,
-                shuffleOptions: ed.shuffleOptions,
+                shuffleQuestions: false,
+                shuffleOptions: false,
                 instructions: ed.instructions.split("\n").map((s) => s.trim()).filter(Boolean),
               },
               ed.questions
