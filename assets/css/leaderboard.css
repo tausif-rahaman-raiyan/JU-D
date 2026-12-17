@@ -139,3 +139,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.attempt-choice-label { column-gap: 18px !important; }
+.attempt-choice-date { margin-inline-start: 14px !important; }
+.exam-card-actions { display: inline-flex !important; flex-wrap: nowrap !important; gap: 10px !important; flex-shrink: 0 !important; white-space: nowrap !important; }
+.exam-card-foot { flex-wrap: nowrap !important; }
