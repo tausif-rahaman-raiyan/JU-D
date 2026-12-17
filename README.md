@@ -13,7 +13,7 @@ A zero-build, pure HTML/CSS/ES-module online exam platform for **Jahangirnagar U
 - **Admin Console (`admin.html`)**: Restricted strictly to `tausifrahamanraiyan6565@gmail.com` with `email_verified == true` (enforced inside `firestore.rules` via `request.auth.token.email`). Includes KPI dashboard, exam search/filter, Create/Edit Exam, Publish/Unpublish toggle, Duplicate, Delete (with confirm modal), 3-mode question entry (drag-and-drop JSON upload, paste JSON, manual editor with reorder), live `Valid X/X` preview + duplicate-question warnings, Attempts audit/filter/sort/pagination, **Recalculate & verify scores**, CSV export, attempt reset, and student GPA editing.
 - **Student Home (`index.html`)**: Split-screen Calm Focus authentication (Sign In, Sign Up, Google sign-in with redirect fallback, Forgot password with cooldown, Email verification screen with 60s resend cooldown), followed by a live list of published exams with subject chips (`All`, `Botany`, `Zoology`, `Chem 1st`, `Chem 2nd`, `IQ`, `Bengali`, `English`), search, skeletons, and attempt status badges.
 - **Mandatory GPA System**: `gpaMarks = SSC × 0.75 + HSC × 1.25` (max `10.00`), computed using integer arithmetic and rounded to 2 decimals. Students must save SSC/HSC GPA before starting their first exam; it locks once the first attempt starts (admin can still edit it anytime).
-- **Integer Milli-Marks & Result /100 (`result.html`)**: Default JU-D preset is **80 questions × 1.125 = 90 marks** (`1125` milli-marks per question, `-250` milli-marks negative marking, 50 min) plus **10 GPA marks = 100**. Full `questionsSnapshot` is saved after submission so review stays intact even if an exam is later edited or deleted.
+- **Integer Milli-Marks & Result /100 (`result.html`)**: Default JU-D preset is **80 questions × 1.125 = 90 marks** (`1125` milli-marks per question, `-200` milli-marks negative marking, 50 min) plus **10 GPA marks = 100**. Full `questionsSnapshot` is saved after submission so review stays intact even if an exam is later edited or deleted.
 - **Exam Runner (`exam.html`)**: Pre-start confirmation gate, atomic one-attempt creation (`attempts/{examId}_{uid}`), full-paper single-page layout with filter chips (`All`, `Unanswered`, `Marked`), server-clock-anchored timer (amber at 10 min, red pulse at 5 min, warnings at 10/5/1 min), single-tab `BroadcastChannel` lock, debounced 2.5s autosave with offline persistence, smooth-scrolling question palette (5 states + mobile bottom sheet), option strike-through, font-size switcher, keyboard shortcuts (`A–D`/`1–4`, `←`/`→`, `M`, `C`, `Enter`), tab-switch warning, and late-submit reconciliation.
 - **History & Leaderboards (`history.html`, `leaderboard.html`)**: Full attempt archive plus per-exam and overall leaderboards ranked by total score desc → time taken asc → submission time asc.
 
@@ -104,7 +104,7 @@ Download a template directly inside **Admin Console → Create / Edit Exam**, or
     "durationMinutes": 50,
     "totalQuestions": 80,
     "marksPerQuestion": 1.125,
-    "negativeMarking": 0.25,
+    "negativeMarking": 0.20,
     "shuffleQuestions": true,
     "shuffleOptions": true,
     "status": "draft",
