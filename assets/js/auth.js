@@ -734,8 +734,10 @@ async function mountStudentHome({ user, profile, profilePromise, isAdmin }) {
       promptGpa(true);
     }
   } else {
-    $("gpaSummaryBar").hidden = true;
-    $("editGpaBtn").hidden = true;
+    const gpaSummaryBar = $("gpaSummaryBar");
+    const editGpaBtn = $("editGpaBtn");
+    if (gpaSummaryBar) gpaSummaryBar.hidden = true;
+    if (editGpaBtn) editGpaBtn.hidden = true;
     if (profilePromise) {
       profilePromise.then(applyConfirmedProfile);
     }
