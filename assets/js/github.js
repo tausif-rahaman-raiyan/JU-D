@@ -609,6 +609,91 @@ export async function uploadRepoExamFile(examId, publicPayload, opts = {}, user 
   };
 }
 
+
+/** Converts remote question/option image URLs into files committed in this repository. */
+export async function localizeQuestionImages(examId, questions) {
+  if (!Array.isArray(questions)) return [];
+  if (ghState.mode !== "static" || !oauthAccessToken) {
+    throw new Error("Connect GitHub from the Admin panel before saving questions that contain external images. Image files must be committed to the repository.");
+  }
+  const owner = ghState.owner;
+  const repo = ghState.repo;
+  const branch = ghState.branch;
+  const rawBase = "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + encodeURIComponent(branch);
+  const cache = new Map();
+
+  async function uploadImage(url) {
+    const safeUrl = sanitizeHttpUrl(url);
+    if (!safeUrl) return url;
+    if (safeUrl.startsWith(rawBase + "/")) return safeUrl;
+    if (cache.has(safeUrl)) return cache.get(safeUrl);
+    let response;
+    try {
+      response = await fetch(safeUrl, { mode: "cors", credentials: "omit", cache: "force-cache" });
+    } catch {
+      throw new Error("Cannot access image because its host blocks browser downloads (CORS): " + safeUrl);
+    }
+    if (!response.ok) throw new Error("Could not download image (HTTP " + response.status + "): " + safeUrl);
+    const blob = await response.blob();
+    const mime = (blob.type || "").toLowerCase().split(";")[0];
+    const extByMime = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif" };
+    const ext = extByMime[mime];
+    if (!ext) throw new Error("Unsupported image type (" + (mime || "unknown") + "). Use JPG, PNG, GIF, WebP, or AVIF.");
+    if (blob.size > 5 * 1024 * 1024) throw new Error("Question images must be 5 MB or smaller.");
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 20);
+    const path = "assets/question-images/" + examId + "/" + hash + "." + ext;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    const content = btoa(binary);
+    const fileSha = await getDirectFileSha(path);
+    const putUrl = GITHUB_API_BASE + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/contents/" + path;
+    const put = await fetch(putUrl, {
+      method: "PUT",
+      headers: buildDirectHeaders({ authenticated: true, hasBody: true }),
+      body: JSON.stringify({
+        message: "assets(exams): add question image " + hash + " [skip ci]",
+        content,
+        branch,
+        ...(fileSha ? { sha: fileSha } : {}),
+      }),
+    });
+    if (!put.ok) throw mapDirectGitHubError(put.status, "Could not upload image to " + path + ".");
+    const localUrl = rawBase + "/" + path;
+    cache.set(safeUrl, localUrl);
+    return localUrl;
+  }
+
+  async function replaceImageRefs(text) {
+    let value = String(text ?? "");
+    const refs = [];
+    const re = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)|(<img\b[^>]*?src\s*=\s*["'])(https?:\/\/[^"']+)(["'][^>]*>)|(https?:\/\/[^\s<>"']+\.(?:png|jpe?g|gif|webp|avif)(?:\?[^\s<>"']*)?)/gi;
+    let m;
+    while ((m = re.exec(value))) refs.push({ start: m.index, end: re.lastIndex, url: m[2] || m[4] || m[6], kind: m[2] ? "md" : m[4] ? "html" : "url", alt: m[1] || "image" });
+    for (const item of refs.reverse()) {
+      const local = await uploadImage(item.url);
+      let replacement = local;
+      if (item.kind === "md") replacement = "![" + item.alt + "](" + local + ")";
+      else if (item.kind === "html") replacement = value.slice(item.start, item.end).replace(item.url, local);
+      value = value.slice(0, item.start) + replacement + value.slice(item.end);
+    }
+    return value;
+  }
+
+  const output = [];
+  for (const q of questions) {
+    const next = { ...q, options: { ...(q.options || {}) } };
+    next.question = await replaceImageRefs(next.question);
+    for (const key of ["A", "B", "C", "D"]) next.options[key] = await replaceImageRefs(next.options[key]);
+    if (next.image) next.image = await uploadImage(next.image);
+    output.push(next);
+  }
+  return output;
+}
+
 /**
  * Deletes data/exams/<examId>.json from GitHub with "[skip ci]".
  * Succeeds with { deleted: false } if the file is already absent.
