@@ -87,7 +87,7 @@ function createBlankEditor() {
     durationMinutes: String(LIMITS.DEFAULT_DURATION_MIN),
     expectedCount: "",
     marksPerQuestion: "1.125",
-    negativeMarking: "0.25",
+    negativeMarking: "0.20",
     startAt: "",
     endAt: "",
     shuffleQuestions: true,
