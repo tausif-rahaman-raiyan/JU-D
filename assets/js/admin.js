@@ -1383,7 +1383,7 @@ function renderEditor() {
                   durationMinutes: Number(ed.durationMinutes) || 50,
                   totalQuestions: ed.questions.length,
                   marksPerQuestion: Number(ed.marksPerQuestion) || 1.125,
-                  negativeMarking: Number(ed.negativeMarking) || 0.25,
+                  negativeMarking: Number(ed.negativeMarking === "" ? "0.20" : ed.negativeMarking),
                 },
                 questions: ed.questions,
               }, null, 2);
@@ -1750,13 +1750,13 @@ function renderEditor() {
             ed.durationMinutes = "50";
             ed.expectedCount = "80";
             ed.marksPerQuestion = "1.125";
-            ed.negativeMarking = "0.25";
+            ed.negativeMarking = "0.20";
             durationInput.value = "50";
             expectedInput.value = "80";
             mpqInput.value = "1.125";
-            negInput.value = "0.25";
+            negInput.value = "0.20";
             refreshComputedAndValidation();
-            toast("Applied JU-D preset: 80 Q × 1.125 = 90 marks, 50 min, -0.25.", "info");
+            toast("Applied JU-D preset: 80 Q × 1.125 = 90 marks, 50 min, -0.20.", "info");
           },
         }),
         el("button", {
@@ -1822,7 +1822,7 @@ function renderEditor() {
                 subject: ed.subject,
                 durationMinutes: Number(ed.durationMinutes) || 50,
                 marksPerQuestionMilli: toMilli(ed.marksPerQuestion || "1.125"),
-                negativeMarkingMilli: toMilli(ed.negativeMarking || "0.25"),
+                negativeMarkingMilli: toMilli(ed.negativeMarking === "" ? "0.20" : ed.negativeMarking),
                 shuffleQuestions: false,
                 shuffleOptions: false,
                 instructions: ed.instructions.split("\n").map((s) => s.trim()).filter(Boolean),
@@ -1837,7 +1837,7 @@ function renderEditor() {
           class: "btn btn-ghost btn-sm",
           disabled: !ed.questions.length,
           text: "Export full JSON",
-          onClick: () => downloadFile(`${slugifyExamId(ed.title || "exam")}-full.json`, JSON.stringify({ exam: { id: ed.editingId || ed.customId.trim() || undefined, title: ed.title, subject: ed.subject, durationMinutes: Number(ed.durationMinutes) || 50, totalQuestions: ed.questions.length, marksPerQuestion: Number(ed.marksPerQuestion) || 1.125, negativeMarking: Number(ed.negativeMarking) || 0.25 }, questions: ed.questions }, null, 2), "application/json"),
+          onClick: () => downloadFile(`${slugifyExamId(ed.title || "exam")}-full.json`, JSON.stringify({ exam: { id: ed.editingId || ed.customId.trim() || undefined, title: ed.title, subject: ed.subject, durationMinutes: Number(ed.durationMinutes) || 50, totalQuestions: ed.questions.length, marksPerQuestion: Number(ed.marksPerQuestion) || 1.125, negativeMarking: Number(ed.negativeMarking === "" ? "0.20" : ed.negativeMarking) }, questions: ed.questions }, null, 2), "application/json"),
         })
       )
     ),
