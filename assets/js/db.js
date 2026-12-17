@@ -1164,21 +1164,29 @@ export async function submitAttempt(examId, uid, { answers, marked, timeSpentPer
   const path = `attempts/${attemptId}`;
   await fsRun(OperationType.UPDATE, path, () =>
     updateDoc(doc(db, "attempts", attemptId), {
-      answers,
-      marked,
-      timeSpentPerQuestion,
-      tabSwitchCount,
+      answers, marked, timeSpentPerQuestion, tabSwitchCount,
       timeTakenSeconds: Math.min(LIMITS.MAX_TIME_SPENT, Math.max(0, Math.floor(timeTakenSeconds))),
-      autoSubmitted: Boolean(autoSubmitted),
-      lateSubmit: Boolean(lateSubmit),
-      status: "submitted",
-      submittedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      autoSubmitted: Boolean(autoSubmitted), lateSubmit: Boolean(lateSubmit),
+      status: "submitted", submittedAt: serverTimestamp(), updatedAt: serverTimestamp(),
     })
   );
+  // Retake IDs are unique; create a marker Rules can validate against this exact submitted attempt.
+  await ensureSubmittedExamKeyAccess(examId, uid, attemptId);
   cacheClear(`user_attempts_${uid}`);
 }
 
+/** Grants answer-key reads only after the submitted attempt is verified. */
+export async function ensureSubmittedExamKeyAccess(examId, uid, attemptId) {
+  const attempt = await getAttempt(examId, uid, attemptId);
+  if (!attempt || attempt.uid !== uid || attempt.examId !== examId || attempt.status !== "submitted") {
+    throw new Error("Answer keys are available only after your own exam attempt has been submitted.");
+  }
+  const markerPath = `users/${uid}/submittedExams/${examId}`;
+  await fsRun(OperationType.WRITE, markerPath, () =>
+    setDoc(doc(db, "users", uid, "submittedExams", examId), { uid, examId, attemptId, submittedAt: serverTimestamp() })
+  );
+  return true;
+}
 /**
  * Writes the one-time grading payload onto a submitted attempt.
  * Rules enforce that answers stay unchanged and gradedAt can only be written once by students.
