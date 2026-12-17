@@ -1237,6 +1237,10 @@ export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId =
     const newScore = Number(entry.totalScoreMilli || 0);
     const better = !previous || newScore > oldScore || (newScore === oldScore && Number(entry.timeTakenSeconds || 0) < Number(previous.timeTakenSeconds || Infinity));
     const best = better ? entry : previous;
+    const nextCount = Math.max(Number(previous?.attemptCount || 1), Number(entry.attemptCount || 1));
+    const nextBestAttemptId = better ? bestAttemptId : (previous.bestAttemptId || `${examId}_${uid}`);
+    if (previous && nextCount <= Number(previous.attemptCount || 1) &&
+        nextBestAttemptId === previous.bestAttemptId && attemptId === previous.lastAttemptId && !better) return;
     tx.set(ref, {
       uid, examId, name: sanitizeName(best.name || entry.name),
       photoURL: sanitizeHttpUrl(best.photoURL || entry.photoURL) || null,
@@ -1245,9 +1249,9 @@ export async function createLeaderboardEntryOnce(examId, uid, entry, attemptId =
       maxTotalMilli: best.maxTotalMilli, correct: best.correct, wrong: best.wrong,
       skipped: best.skipped, timeTakenSeconds: best.timeTakenSeconds,
       verified: Boolean(best.verified), submittedAt: toFirestoreTimestamp(best.submittedAt),
-      gradedAt: serverTimestamp(), attemptCount: Math.max(previous ? Number(previous.attemptCount || 1) + 1 : 1, Number(entry.attemptCount || 1)),
+      gradedAt: serverTimestamp(), attemptCount: nextCount,
       bestAttemptNumber: better ? Number(entry.bestAttemptNumber || 1) : Number(previous.bestAttemptNumber || 1),
-      bestAttemptId: better ? bestAttemptId : (previous.bestAttemptId || `${examId}_${uid}`),
+      bestAttemptId: nextBestAttemptId,
       lastAttemptId: attemptId,
     });
   }));
