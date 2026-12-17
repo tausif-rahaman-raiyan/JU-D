@@ -65,8 +65,15 @@ function detectInitialRepoConfig() {
 
 const initial = detectInitialRepoConfig();
 
-/** In-memory-only GitHub OAuth access token for static GitHub Pages mode. */
-let oauthAccessToken = "";
+/** Tab-session GitHub OAuth token for static GitHub Pages mode. It is cleared on logout/disconnect. */
+const GITHUB_SESSION_TOKEN_KEY = "jud_github_oauth_token";
+let oauthAccessToken = (() => {
+  try {
+    return sessionStorage.getItem(GITHUB_SESSION_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+})();
 
 const ghState = {
   /** @type {'unknown' | 'server' | 'static'} */
@@ -133,6 +140,11 @@ export function onGitHubStateChange(fn) {
 /** Clears the in-memory OAuth token (called on Disconnect and on sign-out). */
 export function clearGitHubSession() {
   oauthAccessToken = "";
+  try {
+    sessionStorage.removeItem(GITHUB_SESSION_TOKEN_KEY);
+  } catch {
+    // Ignore unavailable browser storage.
+  }
   if (ghState.mode === "static") {
     ghState.configured = false;
   }
@@ -346,6 +358,11 @@ export async function connectGitHubWithFirebase(user) {
     throw new Error("GitHub did not return an access token. Please try connecting again.");
   }
   oauthAccessToken = cred.accessToken;
+  try {
+    sessionStorage.setItem(GITHUB_SESSION_TOKEN_KEY, oauthAccessToken);
+  } catch {
+    throw new Error("GitHub connected, but this browser cannot retain the session. Allow session storage and reconnect.");
+  }
   ghState.mode = "static";
   ghState.configured = true;
   ghState.configError = null;
@@ -368,6 +385,11 @@ function buildDirectHeaders({ authenticated = false, accept = "application/vnd.g
 function mapDirectGitHubError(status, fallback) {
   if (status === 401) {
     oauthAccessToken = "";
+    try {
+      sessionStorage.removeItem(GITHUB_SESSION_TOKEN_KEY);
+    } catch {
+      // Ignore unavailable browser storage.
+    }
     if (ghState.mode === "static") ghState.configured = false;
     emit();
     return new Error("Your GitHub session expired. Click Connect GitHub to reconnect.");
