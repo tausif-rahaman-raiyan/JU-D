@@ -543,7 +543,7 @@ function renderExamCards() {
           : "Pending grade";
         statusNode = el("span", { class: "chip-static chip-success", text: `Completed · ${totalText}` });
         const viewButton = el("a", { class: "btn btn-secondary btn-sm", href: `./result.html?exam=${encodeURIComponent(exam.id)}`, text: "View result" });
-        actionNode = el("div", { class: "row-wrap", style: { gap: "8px" } }, viewButton, startButton);
+        actionNode = el("div", { class: "exam-card-actions", style: { display: "flex", flexDirection: "row", flexWrap: "nowrap", alignItems: "center", gap: "8px", whiteSpace: "nowrap" } }, viewButton, startButton);
       } else {
         statusNode = el("span", { class: win.open ? "chip-static" : "chip-static chip-warning", text: win.open ? "Not attempted" : win.state === "upcoming" ? "Upcoming" : "Closed" });
         actionNode = startButton;
