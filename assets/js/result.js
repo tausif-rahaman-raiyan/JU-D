@@ -259,7 +259,7 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
     for (let i = 0; i < 3; i += 1) {
       try {
         if (isAdmin) {
-          await adminSaveVerifiedGrade(examId, targetUid, { ...grade, verified: true }, lbPayload);
+          await adminSaveVerifiedGrade(examId, targetUid, { ...grade, verified: true }, lbPayload, attempt.id);
         } else {
           await saveAttemptGradeOnce(examId, targetUid, grade);
           try {
