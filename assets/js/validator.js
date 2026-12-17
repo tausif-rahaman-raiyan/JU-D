@@ -351,7 +351,8 @@ export function buildTemplateJson(count = 2) {
       status: "draft",
       instructions: [
         "Each correct answer awards 1.125 marks.",
-        "Each wrong answer deducts 0.20 marks; skipped questions carry 0.",
+        "Each wrong answer deducts 0.20 marks.",
+        "Skipped answers award 0 marks.",
         "The timer cannot be paused once started.",
       ],
     },
