@@ -14,7 +14,7 @@ import {
   getExamLeaderboard,
   getExamQuestions,
   saveAttemptGradeOnce,
-} from "./db.js";
+} from "./db.js?v=20261217-retakes";
 import { buildLeaderboardPayload, gradeAttempt, hasScoreMismatch } from "./grading.js";
 import { performSignOut, watchAuth } from "./guard.js";
 import {
@@ -37,7 +37,7 @@ import {
   formatMilli,
   getGradeLabel,
   isValidDocId,
-} from "./utils.js";
+} from "./utils.js?v=20261217-retakes";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
