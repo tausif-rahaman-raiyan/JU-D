@@ -445,7 +445,7 @@ function renderGradedResult({ attempt, isAdmin, viewingOther, user }) {
     reviewHost.append(
       el("div", {
         class: "banner banner-info",
-        text: "No question snapshot was stored for this attempt.",
+        text: "Question text is not copied into result storage. Your submitted answers and score summary are saved.",
       })
     );
   }
