@@ -121,31 +121,34 @@ export function wireThemeButton(btn) {
   btn.onclick = (event) => {
     const nextTheme = getTheme() === "dark" ? "light" : "dark";
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || typeof btn.animate !== "function") {
+    if (reducedMotion) {
       setTheme(nextTheme);
       return;
     }
-    const x = Number.isFinite(event.clientX) ? event.clientX : (btn.getBoundingClientRect().left + btn.offsetWidth / 2);
-    const y = Number.isFinite(event.clientY) ? event.clientY : (btn.getBoundingClientRect().top + btn.offsetHeight / 2);
-    const reveal = document.createElement("div");
-    reveal.className = "theme-reveal";
-    reveal.style.setProperty("--theme-reveal-colour", nextTheme === "dark" ? "#0B1020" : "#F6F7FB");
-    reveal.style.setProperty("--theme-reveal-x", `${x}px`);
-    reveal.style.setProperty("--theme-reveal-y", `${y}px`);
-    document.body.appendChild(reveal);
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    const animation = reveal.animate(
-      [
-        { clipPath: `circle(0px at ${x}px ${y}px)` },
-        { clipPath: `circle(${radius + 48}px at ${x}px ${y}px)` },
-      ],
-      { duration: 680, easing: "cubic-bezier(.2,.75,.25,1)", fill: "forwards" }
-    );
-    animation.onfinish = () => {
+
+    const rect = btn.getBoundingClientRect();
+    const x = Number.isFinite(event.clientX) && event.clientX > 0 ? event.clientX : rect.left + rect.width / 2;
+    const y = Number.isFinite(event.clientY) && event.clientY > 0 ? event.clientY : rect.top + rect.height / 2;
+    const root = document.documentElement;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 24;
+    root.style.setProperty("--theme-origin-x", `${x}px`);
+    root.style.setProperty("--theme-origin-y", `${y}px`);
+    root.style.setProperty("--theme-reveal-radius", `${radius}px`);
+
+    // View Transitions keeps the current page visible underneath the expanding
+    // new-theme snapshot; no blank overlay or intermediate empty screen.
+    if (typeof document.startViewTransition === "function") {
+      const transition = document.startViewTransition(() => setTheme(nextTheme));
+      transition.finished.finally(() => {
+        root.style.removeProperty("--theme-origin-x");
+        root.style.removeProperty("--theme-origin-y");
+        root.style.removeProperty("--theme-reveal-radius");
+      });
+    } else {
       setTheme(nextTheme);
-      reveal.remove();
-    };
-    animation.oncancel = () => reveal.remove();
+      root.classList.add("theme-colour-transition");
+      window.setTimeout(() => root.classList.remove("theme-colour-transition"), 700);
+    }
   };
 }
 
