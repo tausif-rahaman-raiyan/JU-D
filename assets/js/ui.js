@@ -118,7 +118,35 @@ export function wireThemeButton(btn) {
   if (!btn) return;
   btn.setAttribute("data-theme-toggle", "");
   syncThemeButton(btn);
-  btn.onclick = () => setTheme(getTheme() === "dark" ? "light" : "dark");
+  btn.onclick = (event) => {
+    const nextTheme = getTheme() === "dark" ? "light" : "dark";
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion || typeof btn.animate !== "function") {
+      setTheme(nextTheme);
+      return;
+    }
+    const x = Number.isFinite(event.clientX) ? event.clientX : (btn.getBoundingClientRect().left + btn.offsetWidth / 2);
+    const y = Number.isFinite(event.clientY) ? event.clientY : (btn.getBoundingClientRect().top + btn.offsetHeight / 2);
+    const reveal = document.createElement("div");
+    reveal.className = "theme-reveal";
+    reveal.style.setProperty("--theme-reveal-colour", nextTheme === "dark" ? "#0B1020" : "#F6F7FB");
+    reveal.style.setProperty("--theme-reveal-x", `${x}px`);
+    reveal.style.setProperty("--theme-reveal-y", `${y}px`);
+    document.body.appendChild(reveal);
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const animation = reveal.animate(
+      [
+        { clipPath: `circle(0px at ${x}px ${y}px)` },
+        { clipPath: `circle(${radius + 48}px at ${x}px ${y}px)` },
+      ],
+      { duration: 680, easing: "cubic-bezier(.2,.75,.25,1)", fill: "forwards" }
+    );
+    animation.onfinish = () => {
+      setTheme(nextTheme);
+      reveal.remove();
+    };
+    animation.oncancel = () => reveal.remove();
+  };
 }
 
 /**
