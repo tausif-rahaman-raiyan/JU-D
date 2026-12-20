@@ -213,8 +213,9 @@ service cloud.firestore {
           'durationMinutes', 'totalQuestions', 'marksPerQuestionMilli',
           'marksPerQuestion', 'negativeMarkingMilli', 'negativeMarking',
           'totalMarksMilli', 'totalMarks', 'shuffleQuestions', 'shuffleOptions',
-          'status', 'instructions', 'startAt', 'endAt', 'createdAt', 'updatedAt'
+          'status', 'instructions', 'startAt', 'endAt', 'createdAt', 'updatedAt', 'displayOrder'
         ]) &&
+        (!('displayOrder' in d) || (d.displayOrder is int && d.displayOrder >= 1 && d.displayOrder <= 2000)) &&
         d.title is string && d.title.size() >= 1 && d.title.size() <= 200 &&
         d.description is string && d.description.size() <= 1000 &&
         isValidSubject(d.subject) &&
@@ -538,6 +539,10 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(examId) && isValidExam(incoming(), true);
       allow update: if isAdmin() && (
         (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayOrder', 'updatedAt']) &&
+          incoming().displayOrder is int && incoming().displayOrder >= 1 && incoming().displayOrder <= 2000 &&
+          incoming().updatedAt == request.time
+        ) || (
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
           isValidExamStatus(incoming().status) &&
           incoming().updatedAt == request.time
