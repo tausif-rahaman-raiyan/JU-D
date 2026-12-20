@@ -253,7 +253,7 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
         },
       },
       icon("edit", 16),
-      el("span", { text: "Edit profile" })
+      el("span", { text: "Profile & GPA" })
     ),
     el(
       "button",
@@ -461,7 +461,7 @@ function openEditProfileModal(user, onSaved) {
           5500
         );
         modal.close();
-        user.avatarDataUrl = result.avatarDataUrl;
+        user.photoURL = result.photoURL;\n        user.avatarDataUrl = result.avatarDataUrl;
         if (onSaved) onSaved();
       } catch (err) {
         toast(formatError(err), "danger", 6000);
