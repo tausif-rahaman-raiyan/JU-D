@@ -303,6 +303,7 @@ async function loadOverall() {
             name: row.name || "Student",
             photoURL: row.photoURL || null,
             avatarDataUrl: row.avatarDataUrl || null,
+            avatarDataUrl: row.avatarDataUrl || null,
             examsTaken: 0,
             totalSumMilli: 0,
             maxSumMilli: 0,
@@ -319,6 +320,7 @@ async function loadOverall() {
         agg.gpaSumMilli += Number(row.gpaMarksMilli || 0);
         agg.timeSum += Number(row.timeTakenSeconds || 0);
         if (row.photoURL && !agg.photoURL) agg.photoURL = row.photoURL;
+        if (row.avatarDataUrl && !agg.avatarDataUrl) agg.avatarDataUrl = row.avatarDataUrl;
         if (row.avatarDataUrl && !agg.avatarDataUrl) agg.avatarDataUrl = row.avatarDataUrl;
       }
     });
