@@ -740,14 +740,12 @@ async function mountStudentHome({ user, profile, profilePromise, isAdmin }) {
     profileLoaded = true;
     const confirmedName = sanitizeName(fresh.name || user.displayName || user.email).split(" ")[0];
     $("homeGreeting").textContent = `Welcome, ${confirmedName}`;
-    if (fresh.name && fresh.name !== user.displayName) {
-      renderHeader($("siteHeader"), {
-        user: { ...user, displayName: fresh.name, avatarDataUrl: fresh.avatarDataUrl || null, gpa: fresh.gpa || null },
-        isAdmin,
-        active: "home",
-        onSignOut: performSignOut,
-      });
-    }
+    renderHeader($("siteHeader"), {
+      user: { ...user, displayName: fresh.name || user.displayName, avatarDataUrl: fresh.avatarDataUrl || null, gpa: fresh.gpa || null },
+      isAdmin,
+      active: "home",
+      onSignOut: performSignOut,
+    });
     renderGpaSummary();
     if (!hasValidGpa(fresh) && !isAdmin && !gpaPrompted) {
       gpaPrompted = true;
