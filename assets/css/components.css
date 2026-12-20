@@ -574,6 +574,58 @@
   color: #FFFFFF;
 }
 
+/* Subject-specific filter and exam-card colours */
+.subject-filter-chip.filter-all { --subject-colour: #64748b; --subject-tint: #f1f5f9; }
+.subject-filter-chip.filter-previous-year-question { --subject-colour: #a16207; --subject-tint: #fef3c7; }
+.subject-filter-chip.filter-botany { --subject-colour: #15803d; --subject-tint: #dcfce7; }
+.subject-filter-chip.filter-zoology { --subject-colour: #0891b2; --subject-tint: #cffafe; }
+.subject-filter-chip.filter-chemistry-1st { --subject-colour: #7c3aed; --subject-tint: #ede9fe; }
+.subject-filter-chip.filter-chemistry-2nd { --subject-colour: #c026d3; --subject-tint: #fae8ff; }
+.subject-filter-chip.filter-iq { --subject-colour: #2563eb; --subject-tint: #dbeafe; }
+.subject-filter-chip.filter-bengali { --subject-colour: #ea580c; --subject-tint: #ffedd5; }
+.subject-filter-chip.filter-english { --subject-colour: #db2777; --subject-tint: #fce7f3; }
+
+.subject-filter-chip {
+  border-color: color-mix(in srgb, var(--subject-colour) 38%, var(--border));
+  color: var(--subject-colour);
+  background: color-mix(in srgb, var(--subject-tint) 58%, var(--surface));
+}
+.subject-filter-chip:hover,
+.subject-filter-chip[aria-pressed="true"] {
+  background: var(--subject-colour);
+  border-color: var(--subject-colour);
+  color: #fff;
+}
+.subject-tag {
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+.subject-tag-botany { color: #15803d; background: #dcfce7; border-color: #86efac; }
+.subject-tag-zoology { color: #0e7490; background: #cffafe; border-color: #67e8f9; }
+.subject-tag-chemistry-1st { color: #6d28d9; background: #ede9fe; border-color: #c4b5fd; }
+.subject-tag-chemistry-2nd { color: #a21caf; background: #fae8ff; border-color: #f0abfc; }
+.subject-tag-iq { color: #1d4ed8; background: #dbeafe; border-color: #93c5fd; }
+.subject-tag-bengali { color: #c2410c; background: #ffedd5; border-color: #fdba74; }
+.subject-tag-english { color: #be185d; background: #fce7f3; border-color: #f9a8d4; }
+.subject-tag-general { color: #475569; background: #f1f5f9; border-color: #cbd5e1; }
+
+.exam-card[class*="exam-card-subject-"] {
+  border-top: 3px solid var(--card-subject-colour, var(--border));
+}
+.exam-card-subject-botany { --card-subject-colour: #16a34a; }
+.exam-card-subject-zoology { --card-subject-colour: #0891b2; }
+.exam-card-subject-chemistry-1st { --card-subject-colour: #7c3aed; }
+.exam-card-subject-chemistry-2nd { --card-subject-colour: #c026d3; }
+.exam-card-subject-iq { --card-subject-colour: #2563eb; }
+.exam-card-subject-bengali { --card-subject-colour: #ea580c; }
+.exam-card-subject-english { --card-subject-colour: #db2777; }
+.exam-card-subject-previous-year-question { --card-subject-colour: #d97706; }
+
+[data-theme="dark"] .subject-filter-chip,
+[data-theme="dark"] .subject-tag {
+  background: color-mix(in srgb, var(--subject-colour, #64748b) 18%, var(--surface));
+}
+
 [data-theme="dark"] .chip[aria-pressed="true"],
 [data-theme="dark"] .chip.is-active {
   color: #0B1020;
