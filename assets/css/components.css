@@ -1117,3 +1117,33 @@
 .profile-crop-stage { overflow: hidden; }
 .profile-crop-canvas { display: block; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .profile-crop-hint { margin: 0; text-align: center; }
+
+
+/* Profile crop: show the complete square image with a circular avatar-area guide. */
+.profile-crop-stage {
+  position: relative;
+  width: min(100%, 256px);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #111827;
+}
+.profile-crop-canvas {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: 1;
+  border-radius: 0;
+  object-fit: contain;
+  box-shadow: none;
+}
+.profile-crop-guide {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 999px rgba(15, 23, 42, .34), inset 0 0 0 1px rgba(15, 23, 42, .15);
+  pointer-events: none;
+}
