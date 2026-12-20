@@ -34,7 +34,7 @@ import {
   toast,
   updateTabIndicator,
   wireThemeButton,
-} from "./ui.js";
+} from "./ui.js?v=20261220-profile-drag-v1";
 import {
   $,
   EMAIL_PATTERN,
@@ -534,7 +534,15 @@ function renderExamCards() {
     return true;
   });
 
-  filtered.sort(compareExamSerial);
+  filtered.sort((a, b) => {
+    const ah = a.displayOrder != null && Number.isFinite(Number(a.displayOrder));
+    const bh = b.displayOrder != null && Number.isFinite(Number(b.displayOrder));
+    if (ah || bh) {
+      const diff = (ah ? Number(a.displayOrder) : Number.MAX_SAFE_INTEGER) - (bh ? Number(b.displayOrder) : Number.MAX_SAFE_INTEGER);
+      if (diff) return diff;
+    }
+    return compareExamSerial(a, b);
+  });
   $("examCountLabel").textContent = `${filtered.length} of ${allPublishedExams.length} published`;
 
   if (!filtered.length) {
