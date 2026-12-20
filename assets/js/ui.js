@@ -4,7 +4,7 @@
  * accessible modal with focus trap & ESC, confirm modal, skeletons, empty states,
  * and the mandatory/editable SSC+HSC GPA modal.
  */
-import { updateUserProfile } from "./db.js";
+import { saveStudentGpa, updateUserProfile } from "./db.js";
 import {
   $,
   calculateGpaMarks,
@@ -177,7 +177,7 @@ export function setButtonLoading(btn, loading) {
  */
 export function createAvatar(name, photoURL) {
   const wrap = el("span", { class: "avatar", "aria-hidden": "true" });
-  const safeUrl = sanitizeHttpUrl(photoURL);
+  const safeUrl = (typeof photoURL === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photoURL) && photoURL.length <= 60000) ? photoURL : sanitizeHttpUrl(photoURL);
   if (safeUrl) {
     const img = el("img", { src: safeUrl, alt: "", referrerpolicy: "no-referrer" });
     img.addEventListener("error", () => {
@@ -348,7 +348,7 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
  */
 function openEditProfileModal(user, onSaved) {
   const currentName = sanitizeName(user?.displayName || user?.email);
-  const currentPhoto = sanitizeHttpUrl(user?.photoURL) || "";
+  let currentPhoto = user?.avatarDataUrl || sanitizeHttpUrl(user?.photoURL) || "";
   const nameInput = el("input", {
     type: "text", class: "input", maxlength: "120", value: currentName,
     autocomplete: "name", placeholder: "Your display name",
@@ -357,6 +357,45 @@ function openEditProfileModal(user, onSaved) {
     type: "url", class: "input", value: currentPhoto,
     placeholder: "https://example.com/profile.jpg",
   });
+  const fileInput = el("input", {
+    type: "file", class: "input", accept: "image/png,image/jpeg,image/webp",
+  });
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+      toast("Choose an image file smaller than 8 MB.", "danger");
+      fileInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => toast("Could not read this image.", "danger");
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => toast("Could not open this image.", "danger");
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 160;
+        const ctx = canvas.getContext("2d");
+        const scale = Math.max(160 / image.width, 160 / image.height);
+        const sw = 160 / scale;
+        const sh = 160 / scale;
+        ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, 160, 160);
+        currentPhoto = canvas.toDataURL("image/jpeg", 0.7);
+        if (currentPhoto.length > 60000) {
+          currentPhoto = "";
+          toast("Image is too large after compression. Choose another image.", "danger");
+          return;
+        }
+        photoInput.value = "";
+        syncPreview();
+        toast("Image ready. Save profile to store it in your database.", "success");
+      };
+      image.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
   const preview = el(
     "div", { class: "row profile-preview", style: { alignItems: "center", gap: "12px" } },
     createAvatar(currentName, currentPhoto),
@@ -364,11 +403,11 @@ function openEditProfileModal(user, onSaved) {
   );
   const syncPreview = () => {
     const name = sanitizeName(nameInput.value) || "Student";
-    const photo = sanitizeHttpUrl(photoInput.value);
+    const photo = currentPhoto || sanitizeHttpUrl(photoInput.value);
     preview.replaceChildren(createAvatar(name, photo), el("strong", { text: name }));
   };
   nameInput.addEventListener("input", syncPreview);
-  photoInput.addEventListener("input", syncPreview);
+  photoInput.addEventListener("input", () => { currentPhoto = ""; syncPreview(); });
   const content = el(
     "div", { class: "stack-3" },
     preview,
@@ -385,7 +424,7 @@ function openEditProfileModal(user, onSaved) {
       saveBtn.disabled = true;
       saveBtn.classList.add("is-loading");
       try {
-        const result = await updateUserProfile({ name: nameInput.value, photoURL: photoInput.value });
+        const result = await updateUserProfile({ name: nameInput.value, photoURL: currentPhoto.startsWith("data:image/jpeg;base64,") ? null : photoInput.value, avatarDataUrl: currentPhoto.startsWith("data:image/jpeg;base64,") ? currentPhoto : null });
         toast(
           result.failedEntries
             ? `Profile saved. Updated ${result.syncedEntries} leaderboard entries; ${result.failedEntries} could not be synced.`
@@ -394,7 +433,7 @@ function openEditProfileModal(user, onSaved) {
           5500
         );
         modal.close();
-        if (onSaved) onSaved();
+        user.avatarDataUrl = result.avatarDataUrl;\n        if (onSaved) onSaved();
       } catch (err) {
         toast(formatError(err), "danger", 6000);
         saveBtn.disabled = false;
