@@ -227,3 +227,18 @@ html[data-auth-loading="true"] .auth-gate-loader {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Circular reveal used by the light/dark theme switch. */
+.theme-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: var(--theme-reveal-colour, #F6F7FB);
+  clip-path: circle(0 at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 50%));
+  will-change: clip-path;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-reveal { display: none !important; }
+}
