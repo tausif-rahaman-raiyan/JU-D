@@ -461,7 +461,8 @@ function openEditProfileModal(user, onSaved) {
           5500
         );
         modal.close();
-        user.photoURL = result.photoURL;\n        user.avatarDataUrl = result.avatarDataUrl;
+        user.photoURL = result.photoURL;
+        user.avatarDataUrl = result.avatarDataUrl;
         if (onSaved) onSaved();
       } catch (err) {
         toast(formatError(err), "danger", 6000);
