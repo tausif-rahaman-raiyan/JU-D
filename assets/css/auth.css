@@ -37,7 +37,7 @@
   align-items: center;
   gap: 10px;
   font-weight: 700;
-  font-size: var(--text-lg);
+  font-size: clamp(1.2rem, 1.5vw, 1.4rem);
   letter-spacing: -0.02em;
   color: #FFFFFF;
 }
@@ -64,15 +64,15 @@
 
 .auth-hero h1 {
   color: #FFFFFF;
-  font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+  font-size: clamp(2.1rem, 3.6vw, 3rem);
   line-height: 1.12;
   letter-spacing: -0.03em;
 }
 
 .auth-hero p {
   color: rgba(255, 255, 255, 0.88);
-  font-size: var(--text-base);
-  line-height: 1.6;
+  font-size: clamp(1.05rem, 1.25vw, 1.15rem);
+  line-height: 1.65;
   max-width: 46ch;
 }
 
@@ -95,14 +95,14 @@
 
 .auth-hero-points strong {
   display: block;
-  font-size: var(--text-lg);
+  font-size: 1.2rem;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
 .auth-hero-points span {
-  font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.84);
+  font-size: .82rem;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .auth-panel {
@@ -328,7 +328,7 @@
     margin: 0 auto;
     padding-right: 48px;
     color: var(--text);
-    font-size: 1rem;
+    font-size: 1.08rem;
     letter-spacing: -.025em;
   }
   .auth-hero-mark {
@@ -349,7 +349,7 @@
   }
   .auth-hero-body h1 {
     color: var(--text);
-    font-size: clamp(1.2rem, 4.8vw, 1.42rem);
+    font-size: clamp(1.38rem, 5.3vw, 1.62rem);
     line-height: 1.2;
     letter-spacing: -.03em;
     max-width: 32ch;
@@ -359,8 +359,8 @@
     max-width: 52ch;
     margin-top: 4px;
     color: var(--text-muted);
-    font-size: .76rem;
-    line-height: 1.32;
+    font-size: .86rem;
+    line-height: 1.42;
   }
   .auth-panel {
     flex: 0 0 auto;
@@ -406,8 +406,8 @@
   .auth-page { padding-top: max(5px, env(safe-area-inset-top)); padding-bottom: 7px; }
   .auth-hero { padding-top: 5px; padding-bottom: 3px; }
   .auth-hero-body { margin-top: 5px; }
-  .auth-hero-body h1 { font-size: 1.08rem; }
-  .auth-hero-body p { margin-top: 3px; font-size: .69rem; line-height: 1.28; }
+  .auth-hero-body h1 { font-size: clamp(1.24rem, 5vw, 1.42rem); }
+  .auth-hero-body p { margin-top: 4px; font-size: .78rem; line-height: 1.35; }
   .auth-panel { padding-top: 4px; padding-bottom: 6px; }
   .auth-card { padding-top: 14px; padding-bottom: 13px; }
   .auth-card-head { margin-bottom: 8px; }
