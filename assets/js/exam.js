@@ -119,7 +119,7 @@ function showError(title, message) {
   $("examErrorMsg").textContent = message;
   if (state.user) {
     renderHeader($("errorHeader"), {
-      user: state.user,
+      user: { ...state.user, avatarDataUrl: state.profile?.avatarDataUrl || null, gpa: state.profile?.gpa || null },
       isAdmin: state.isAdmin,
       active: "exam",
       onSignOut: performSignOut,
@@ -897,7 +897,7 @@ async function handleSubmit(autoSubmitted = false) {
       exam: state.exam,
     });
     if (state.isAdmin) {
-      const leaderboardPayload = buildLeaderboardPayload(submittedAttempt, { ...grade, verified: true }, state.user.photoURL || null);
+      const leaderboardPayload = buildLeaderboardPayload(submittedAttempt, { ...grade, verified: true }, state.user.photoURL || null, state.profile?.avatarDataUrl || null);
       await adminSaveVerifiedGrade(
         state.examId,
         state.user.uid,
