@@ -38,7 +38,7 @@ import {
   renderHeader,
   setButtonLoading,
   toast,
-} from "./ui.js?v=20261220-theme-reveal";
+} from "./ui.js?v=20261220-theme-view-transition-v2";
 import {
   $,
   appendRichContent,
