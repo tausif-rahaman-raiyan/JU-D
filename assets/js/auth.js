@@ -34,7 +34,7 @@ import {
   toast,
   updateTabIndicator,
   wireThemeButton,
-} from "./ui.js?v=20261220-profile-circle-guide-v3";
+} from "./ui.js?v=20261220-auth-footer-auto-v1";
 import {
   $,
   EMAIL_PATTERN,
