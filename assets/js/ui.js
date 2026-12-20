@@ -368,7 +368,7 @@ function openEditProfileModal(user, onSaved) {
   const cropCanvas = el("canvas", { class: "profile-crop-canvas", width: "256", height: "256" });
   const cropPanel = el("div", { class: "profile-crop-panel" },
     el("div", { class: "profile-crop-heading" }, el("strong", { text: "Adjust your photo" }), el("span", { class: "muted text-xs", text: "Move and zoom directly on the photo" })),
-    el("div", { class: "profile-crop-stage" }, cropCanvas),
+    el("div", { class: "profile-crop-stage" }, cropCanvas, el("div", { class: "profile-crop-guide", "aria-hidden": "true" })),
     el("p", { class: "profile-crop-hint muted text-xs", text: "Drag the photo to move it · Scroll or pinch to zoom" }),
     el("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
       el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "− Zoom", onClick: () => { cropZoom = Math.max(1, Math.round((cropZoom - 0.15) * 100) / 100); renderCrop(); } }),
@@ -380,6 +380,7 @@ function openEditProfileModal(user, onSaved) {
   cropPanel.hidden = true;
   const renderCrop = () => {
     if (!sourceImage) return;
+    clampCrop();
     const ctx = cropCanvas.getContext("2d");
     ctx.clearRect(0, 0, 256, 256);
     ctx.save();
@@ -405,7 +406,17 @@ function openEditProfileModal(user, onSaved) {
   const activePointers = new Map();
   let dragOrigin = null;
   let pinchOrigin = null;
-  const clampCrop = () => { cropX = Math.max(-128, Math.min(128, cropX)); cropY = Math.max(-128, Math.min(128, cropY)); };
+  const clampCrop = () => {
+    if (!sourceImage) return;
+    const rotated = cropRotation % 180 !== 0;
+    const w = rotated ? sourceImage.height : sourceImage.width;
+    const h = rotated ? sourceImage.width : sourceImage.height;
+    const scale = Math.max(256 / w, 256 / h) * cropZoom;
+    const maxX = Math.max(0, (w * scale - 256) / 2);
+    const maxY = Math.max(0, (h * scale - 256) / 2);
+    cropX = Math.max(-maxX, Math.min(maxX, cropX));
+    cropY = Math.max(-maxY, Math.min(maxY, cropY));
+  };
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   cropCanvas.style.touchAction = "none"; cropCanvas.style.cursor = "grab";
   cropCanvas.addEventListener("pointerdown", (event) => {
@@ -635,9 +646,8 @@ export function openModal({
     "div",
     {
       class: "modal-backdrop",
-      onClick: () => {
-        if (dismissible) close();
-      },
+      // Keep dialogs open when the backdrop is clicked. Close via the X button or Escape.
+      onClick: (e) => e.stopPropagation(),
     },
     dialog
   );
