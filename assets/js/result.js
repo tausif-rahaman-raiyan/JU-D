@@ -26,7 +26,7 @@ import {
   renderReviewSection,
   setButtonLoading,
   toast,
-} from "./ui.js";
+} from "./ui.js?v=20261220-profile-drag-v1";
 import {
   $,
   LIMITS,
