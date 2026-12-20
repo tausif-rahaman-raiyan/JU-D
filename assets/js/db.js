@@ -261,7 +261,7 @@ export async function getUserProfile(uid) {
 /**
  * Update the signed-in student's public profile and synchronize existing leaderboard rows.
  * Scores and attempt snapshots are never modified.
- * @param {{name:string, photoURL:string|null}} profile
+ * @param {{name:string, photoURL:string|null, avatarDataUrl?:string|null}} profile
  */
 export async function updateUserProfile(profile) {
   const user = auth?.currentUser;
@@ -271,10 +271,14 @@ export async function updateUserProfile(profile) {
   const rawPhoto = typeof profile?.photoURL === "string" ? profile.photoURL.trim() : "";
   const photoURL = rawPhoto ? sanitizeHttpUrl(rawPhoto) : null;
   if (rawPhoto && !photoURL) throw new Error("Enter a valid HTTP or HTTPS profile image URL.");
+  const avatarDataUrl = typeof profile?.avatarDataUrl === "string" ? profile.avatarDataUrl.trim() : "";
+  if (avatarDataUrl && (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarDataUrl) || avatarDataUrl.length > 60000)) {
+    throw new Error("Profile image data is invalid or too large. Please choose another image.");
+  }
 
   await updateProfile(user, { displayName: name, photoURL });
   await fsRun(OperationType.UPDATE, `users/${user.uid}`, () =>
-    updateDoc(doc(db, "users", user.uid), { name, photoURL })
+    updateDoc(doc(db, "users", user.uid), { name, photoURL, avatarDataUrl: avatarDataUrl || null })
   );
 
   const cached = sessionCacheGet(`profile_${user.uid}`, PROFILE_CACHE_TTL_MS);
@@ -282,6 +286,7 @@ export async function updateUserProfile(profile) {
     ...(cached || { id: user.uid, email: user.email, role: user.email === ADMIN_EMAIL ? "admin" : "student" }),
     name,
     photoURL,
+    avatarDataUrl: avatarDataUrl || null,
   });
 
   let syncedEntries = 0;
@@ -299,7 +304,7 @@ export async function updateUserProfile(profile) {
       const own = entries.docs.find((entry) => entry.id === user.uid);
       if (own) {
         await fsRun(OperationType.UPDATE, `leaderboard/${exam.id}/entries/${user.uid}`, () =>
-          updateDoc(own.ref, { name, photoURL })
+          updateDoc(own.ref, { name, photoURL, avatarDataUrl: avatarDataUrl || null })
         );
         syncedEntries += 1;
       }
@@ -309,7 +314,7 @@ export async function updateUserProfile(profile) {
   }
   cacheClear("admin_data");
   for (const exam of exams) cacheClear(`lb_${exam.id}`);
-  return { name, photoURL, syncedEntries, failedEntries };
+  return { name, photoURL, avatarDataUrl: avatarDataUrl || null, syncedEntries, failedEntries };
 }
 
 /**
