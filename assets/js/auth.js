@@ -446,15 +446,37 @@ function renderGpaSummary() {
   );
 }
 
+function canonicalSubject(subject) {
+  const value = String(subject || "").trim().toLowerCase();
+  if (/^chem(?:istry)?\s*1st$/.test(value) || /^chem(?:istry)?\s*first$/.test(value)) return "Chemistry 1st";
+  if (/^chem(?:istry)?\s*2nd$/.test(value) || /^chem(?:istry)?\s*second$/.test(value)) return "Chemistry 2nd";
+  return subject || "General";
+}
+
+function subjectFilterKey(label) {
+  return String(label || "general").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
 function renderSubjectChips() {
   const wrap = $("subjectChips");
   if (!wrap) return;
-  const filters = ["All", "Previous year question", ...SUBJECTS.filter((label) => label !== "Previous year question")];
+  const filters = [
+    "All",
+    "Previous year question",
+    "Botany",
+    "Zoology",
+    "Chemistry 1st",
+    "Chemistry 2nd",
+    "IQ",
+    "Bengali",
+    "English",
+  ];
   wrap.replaceChildren(
-    ...filters.map((label) =>
-      el("button", {
+    ...filters.map((label) => {
+      const key = subjectFilterKey(label);
+      return el("button", {
         type: "button",
-        class: "chip",
+        class: `chip subject-filter-chip filter-${key}`,
         "aria-pressed": String(activeSubject === label),
         text: label,
         onClick: () => {
@@ -462,8 +484,8 @@ function renderSubjectChips() {
           renderSubjectChips();
           renderExamCards();
         },
-      })
-    )
+      });
+    })
   );
 }
 
@@ -503,7 +525,8 @@ function renderExamCards() {
   const grid = $("examGrid");
   const term = searchTerm.trim().toLowerCase();
   const filtered = allPublishedExams.filter((exam) => {
-    if (activeSubject !== "All" && exam.subject !== activeSubject) return false;
+    if (activeSubject === "Previous year question" && !isPreviousYearQuestion(exam)) return false;
+    if (activeSubject !== "All" && activeSubject !== "Previous year question" && canonicalSubject(exam.subject) !== activeSubject) return false;
     if (term) {
       const hay = `${exam.title || ""} ${exam.subject || ""} ${exam.description || ""}`.toLowerCase();
       if (!hay.includes(term)) return false;
@@ -585,13 +608,17 @@ function renderExamCards() {
         actionNode = startButton;
       }
 
+      const displaySubject = canonicalSubject(exam.subject);
+      const cardColourKey = activeSubject === "Previous year question"
+        ? "previous-year-question"
+        : subjectFilterKey(displaySubject);
       return el(
         "article",
-        { class: "exam-card" },
+        { class: `exam-card exam-card-subject-${cardColourKey}`, "data-subject": displaySubject },
         el(
           "div",
           { class: "row-between" },
-          el("span", { class: "chip-static chip-primary", text: exam.subject || "General" }),
+          el("span", { class: `chip-static subject-tag subject-tag-${subjectFilterKey(displaySubject)}`, text: displaySubject }),
           win.label ? el("span", { class: "text-xs muted", text: win.label }) : null
         ),
         el("h3", { text: exam.title }),
