@@ -21,7 +21,8 @@ import {
   resetStudentAttempt,
   saveExamWithQuestions,
   setExamStatus,
-} from "./db.js?v=20261217-best-attempts-v4";
+  saveExamDisplayOrder,
+} from "./db.js?v=20261220-display-order-v1";
 import {
   connectGitHubWithFirebase,
   deleteRepoExamFile,
@@ -49,7 +50,7 @@ import {
   setButtonLoading,
   toast,
   updateTabIndicator,
-} from "./ui.js";
+} from "./ui.js?v=20261220-profile-drag-v1";
 import {
   $,
   LIMITS,
@@ -118,6 +119,9 @@ const state = {
   attemptPage: 1,
   attemptPageSize: 25,
   studentSearch: "",
+  orderSubject: "all",
+  orderStatus: "published",
+  orderItems: [],
   editor: createBlankEditor(),
 };
 
@@ -2341,9 +2345,85 @@ function renderStudents() {
   draw();
 }
 
+function renderDisplayOrder() {
+  const subject = el("select", { class: "select", "aria-label": "Filter by subject" },
+    el("option", { value: "all", selected: state.orderSubject === "all", text: "All subjects" }),
+    ...SUBJECTS.map((s) => el("option", { value: s, selected: state.orderSubject === s, text: s }))
+  );
+  const status = el("select", { class: "select", "aria-label": "Filter by status" },
+    el("option", { value: "published", selected: state.orderStatus === "published", text: "Published" }),
+    el("option", { value: "all", selected: state.orderStatus === "all", text: "All statuses" }),
+    el("option", { value: "draft", selected: state.orderStatus === "draft", text: "Draft" }),
+    el("option", { value: "archived", selected: state.orderStatus === "archived", text: "Archived" })
+  );
+  const list = el("div", { class: "exam-order-list", role: "list" });
+  let orderedItems = null;
+  const globalOrder = () => state.exams.slice().sort((a, b) => {
+    const ah = a.displayOrder != null && Number.isFinite(Number(a.displayOrder));
+    const bh = b.displayOrder != null && Number.isFinite(Number(b.displayOrder));
+    if (ah || bh) {
+      const diff = (ah ? Number(a.displayOrder) : Number.MAX_SAFE_INTEGER) - (bh ? Number(b.displayOrder) : Number.MAX_SAFE_INTEGER);
+      if (diff) return diff;
+    }
+    return toMillis(b.createdAt) - toMillis(a.createdAt);
+  });
+  const save = el("button", { type: "button", class: "btn btn-primary", text: "Save display order", onClick: async () => {
+    if (!state.orderItems.length) return;
+    setButtonLoading(save, true);
+    try {
+      const all = globalOrder();
+      const ids = new Set(state.orderItems.map((exam) => exam.id));
+      const slots = all.map((exam, index) => ids.has(exam.id) ? index : -1).filter((index) => index >= 0);
+      slots.forEach((slot, index) => { all[slot] = state.orderItems[index]; });
+      await saveExamDisplayOrder(all.map((exam) => exam.id));
+      all.forEach((exam, index) => { exam.displayOrder = index + 1; });
+      toast("Exam card order saved. My Exams will use this order.", "success");
+    } catch (err) { toast(formatError(err), "danger"); }
+    finally { setButtonLoading(save, false); }
+  }});
+  const draw = () => {
+    const items = orderedItems || globalOrder().filter((exam) =>
+      (state.orderSubject === "all" || exam.subject === state.orderSubject) &&
+      (state.orderStatus === "all" || exam.status === state.orderStatus)
+    );
+    state.orderItems = items.slice();
+    list.replaceChildren(...items.map((exam, index) => {
+      const row = el("div", { class: "exam-order-item", draggable: "true", role: "listitem" },
+        el("span", { class: "exam-order-grip", text: "⠿", "aria-hidden": "true" }),
+        el("span", { class: "exam-order-index mono", text: String(index + 1) }),
+        el("div", { class: "exam-order-info" }, el("strong", { text: exam.title || exam.id }), el("span", { class: "text-xs muted", text: (exam.subject || "—") + " · " + (exam.status || "draft") })),
+        el("span", { class: "text-xs muted", text: "Drag to move" })
+      );
+      row.addEventListener("dragstart", (event) => { event.dataTransfer.setData("text/plain", exam.id); event.dataTransfer.effectAllowed = "move"; row.classList.add("is-dragging"); });
+      row.addEventListener("dragend", () => row.classList.remove("is-dragging"));
+      row.addEventListener("dragover", (event) => { event.preventDefault(); row.classList.add("is-drop-target"); });
+      row.addEventListener("dragleave", () => row.classList.remove("is-drop-target"));
+      row.addEventListener("drop", (event) => {
+        event.preventDefault(); row.classList.remove("is-drop-target");
+        const from = state.orderItems.findIndex((item) => item.id === event.dataTransfer.getData("text/plain"));
+        const to = state.orderItems.findIndex((item) => item.id === exam.id);
+        if (from < 0 || to < 0 || from === to) return;
+        orderedItems = state.orderItems.slice();
+        const [moved] = orderedItems.splice(from, 1); orderedItems.splice(to, 0, moved);
+        draw();
+      });
+      return row;
+    }));
+    save.disabled = !items.length;
+  };
+  subject.addEventListener("change", () => { state.orderSubject = subject.value; orderedItems = null; draw(); });
+  status.addEventListener("change", () => { state.orderStatus = status.value; orderedItems = null; draw(); });
+  $("adminRoot").replaceChildren(el("section", { class: "card stack-4" },
+    el("div", {}, el("h2", { text: "My Exams card order" }), el("p", { class: "muted text-sm", text: "Drag exams up or down to choose which cards appear first on the student dashboard. Filter by subject or status, then save." })),
+    el("div", { class: "admin-toolbar" }, subject, status, save), list
+  ));
+  draw();
+}
+
 function renderActiveTab() {
   if (state.activeTab === "dashboard") renderDashboard();
   else if (state.activeTab === "exams") renderExams();
+  else if (state.activeTab === "order") renderDisplayOrder();
   else if (state.activeTab === "editor") renderEditor();
   else if (state.activeTab === "attempts") renderAttempts();
   else if (state.activeTab === "students") renderStudents();
