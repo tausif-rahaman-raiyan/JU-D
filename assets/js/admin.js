@@ -22,7 +22,7 @@ import {
   saveExamWithQuestions,
   setExamStatus,
   saveExamDisplayOrder,
-} from "./db.js?v=20261220-display-order-v1";
+} from "./db.js?v=20261220-display-order-v2";
 import {
   connectGitHubWithFirebase,
   deleteRepoExamFile,
