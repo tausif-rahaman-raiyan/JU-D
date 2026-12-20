@@ -72,13 +72,13 @@ export function gradeAttempt({ attempt, questions = [], keys = new Map(), exam =
  * @param {ReturnType<typeof gradeAttempt>} grade
  * @param {string|null} [photoURL=null]
  */
-export function buildLeaderboardPayload(attempt, grade, photoURL = null) {
+export function buildLeaderboardPayload(attempt, grade, photoURL = null, avatarDataUrl = null) {
   const totalMarksMilli = Math.max(0, grade.maxTotalMilli - LIMITS.MAX_GPA_MILLI);
   return {
     uid: attempt.uid,
     examId: attempt.examId,
     name: attempt.name || "Student",
-    photoURL: photoURL || null,
+    photoURL: photoURL || null,\n    avatarDataUrl: avatarDataUrl || null,
     examMarksMilli: grade.examMarksMilli,
     totalMarksMilli,
     gpaMarksMilli: grade.gpaMarksMilli,
