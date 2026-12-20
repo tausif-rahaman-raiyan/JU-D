@@ -294,7 +294,8 @@ async function finishGradingWithRetry({ attempt, examId, targetUid, user, isAdmi
   const lbPayload = buildLeaderboardPayload(
     attempt,
     grade,
-    targetUid === user.uid ? user.photoURL : null
+    targetUid === user.uid ? user.photoURL : null,
+    targetUid === user.uid ? user.avatarDataUrl : null
   );
 
   // Persist the grade before treating the attempt as completed. Previously this
@@ -507,7 +508,8 @@ function renderGradedResult({ attempt, isAdmin, viewingOther, user, questionsSna
             const lbPayload = buildLeaderboardPayload(
               attempt,
               verifiedGrade,
-              attempt.uid === user.uid ? user.photoURL : null
+              attempt.uid === user.uid ? user.photoURL : null,
+              attempt.uid === user.uid ? user.avatarDataUrl : null
             );
             await adminSaveVerifiedGrade(attempt.examId, attempt.uid, verifiedGrade, lbPayload);
             toast(
