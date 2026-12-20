@@ -184,3 +184,14 @@
     width: 100%;
   }
 }
+
+
+.exam-order-list { display: flex; flex-direction: column; gap: 8px; }
+.exam-order-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: grab; }
+.exam-order-item.is-dragging { opacity: .45; }
+.exam-order-item.is-drop-target { border-color: var(--primary); background: var(--primary-soft); }
+.exam-order-grip { color: var(--text-muted); font-size: 22px; line-height: 1; }
+.exam-order-index { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.exam-order-info { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.exam-order-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) { .exam-order-item { padding: 10px; gap: 8px; } .exam-order-item > span:last-child { display: none; } }
