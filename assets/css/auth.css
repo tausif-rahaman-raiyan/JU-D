@@ -1,6 +1,7 @@
 /* Split-Screen Auth Layout */
+
 .auth-page {
-  min-height: 100vh;
+  min-height: auto;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   background: var(--bg);
@@ -302,7 +303,7 @@
 /* Mobile auth layout: top-aligned content and theme control pinned to the top edge. */
 @media (max-width: 768px) {
   .auth-page {
-    min-height: 100svh;
+    min-height: auto;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
