@@ -907,6 +907,18 @@ export async function saveExamWithQuestions(meta, questions, editingId = null) {
 }
 
 /** @param {string} examId @param {'draft'|'published'|'archived'} status */
+/** Save administrator-controlled exam card order. */
+export async function saveExamDisplayOrder(examIds) {
+  const ids = [...new Set((Array.isArray(examIds) ? examIds : []).filter((id) => typeof id === "string" && id.length <= 128))];
+  for (let i = 0; i < ids.length; i++) {
+    await fsRun(OperationType.UPDATE, `exams/${ids[i]}`, () =>
+      updateDoc(doc(db, "exams", ids[i]), { displayOrder: i + 1, updatedAt: serverTimestamp() })
+    );
+  }
+  cacheClear("published_exams"); cacheClear("admin_data");
+  ids.forEach((id) => cacheClear(`exam_${id}`));
+}
+
 export async function setExamStatus(examId, status) {
   await fsRun(OperationType.UPDATE, `exams/${examId}`, () =>
     updateDoc(doc(db, "exams", examId), { status, updatedAt: serverTimestamp() })
