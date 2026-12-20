@@ -472,8 +472,8 @@ function openEditProfileModal(user, onSaved) {
     },
   });
   modal = openModal({
-    title: "Edit profile",
-    subtitle: "Your name and picture appear on the leaderboard.",
+    title: "Profile & GPA",
+    subtitle: "Manage your personal details, profile picture, and admission GPA.",
     content,
     actions: [
       el("button", { type: "button", class: "btn btn-secondary", text: "Cancel", onClick: () => modal.close() }),
