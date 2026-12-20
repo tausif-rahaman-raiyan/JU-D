@@ -1101,3 +1101,14 @@
 .profile-url-fallback summary { cursor: pointer; padding: 6px 0; }
 .profile-url-fallback .input { margin-top: 10px; }
 #gpaSummaryBar { display: none !important; }
+
+
+/* Profile photo crop editor */
+.profile-crop-panel { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-soft, var(--surface)); }
+.profile-crop-panel[hidden] { display: none !important; }
+.profile-crop-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.profile-crop-stage { display: grid; place-items: center; padding: 14px; border-radius: 12px; background: repeating-conic-gradient(#d8dce3 0% 25%, #eef0f4 0% 50%) 50% / 18px 18px; }
+.profile-crop-canvas { display: block; width: min(100%, 224px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 18px #0002; }
+.profile-crop-control { display: grid; gap: 5px; }
+.profile-crop-range { width: 100%; min-width: 0; accent-color: var(--primary); }
+.profile-crop-control .row { min-width: 0; }
