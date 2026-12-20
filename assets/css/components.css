@@ -1058,3 +1058,32 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Give the entire exam card the same subject colour, not only its top edge. */
+.exam-card-subject-botany { --card-subject-colour: #16a34a; --card-subject-tint: #dcfce7; }
+.exam-card-subject-zoology { --card-subject-colour: #0891b2; --card-subject-tint: #cffafe; }
+.exam-card-subject-chemistry-1st { --card-subject-colour: #7c3aed; --card-subject-tint: #ede9fe; }
+.exam-card-subject-chemistry-2nd { --card-subject-colour: #c026d3; --card-subject-tint: #fae8ff; }
+.exam-card-subject-iq { --card-subject-colour: #2563eb; --card-subject-tint: #dbeafe; }
+.exam-card-subject-bengali { --card-subject-colour: #ea580c; --card-subject-tint: #ffedd5; }
+.exam-card-subject-english { --card-subject-colour: #db2777; --card-subject-tint: #fce7f3; }
+.exam-card-subject-previous-year-question { --card-subject-colour: #d97706; --card-subject-tint: #fef3c7; }
+
+.exam-card[class*="exam-card-subject-"] {
+  background: color-mix(in srgb, var(--card-subject-tint) 48%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--card-subject-colour) 34%, var(--border));
+  border-top: 3px solid var(--card-subject-colour);
+}
+.exam-card[class*="exam-card-subject-"]:hover {
+  border-color: color-mix(in srgb, var(--card-subject-colour) 58%, var(--border-strong));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--card-subject-colour) 12%, transparent);
+}
+.exam-card[class*="exam-card-subject-"] .exam-card-foot {
+  border-top-color: color-mix(in srgb, var(--card-subject-colour) 24%, var(--border));
+}
+[data-theme="dark"] .exam-card[class*="exam-card-subject-"] {
+  background: color-mix(in srgb, var(--card-subject-colour) 13%, var(--surface));
+  border-color: color-mix(in srgb, var(--card-subject-colour) 42%, var(--border));
+  border-top-color: var(--card-subject-colour);
+}
