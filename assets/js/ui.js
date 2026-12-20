@@ -292,7 +292,7 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
         menuBtn.setAttribute("aria-expanded", String(open));
       },
     },
-    createAvatar(displayName, user?.photoURL),
+    createAvatar(displayName, user?.avatarDataUrl || user?.photoURL),
     el("span", { class: "user-menu-name", text: displayName }),
     icon("chevronDown", 14)
   );
