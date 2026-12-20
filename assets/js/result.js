@@ -271,7 +271,7 @@ async function syncLeaderboardFromHistory(attempt, targetUid, user) {
     gpaMarksMilli: best.gpaMarksMilli, totalScoreMilli: best.totalScoreMilli,
     maxTotalMilli: best.maxTotalMilli, correct: best.correct, wrong: best.wrong, skipped: best.skipped,
   };
-  const payload = buildLeaderboardPayload(best, grade, targetUid === user.uid ? user.photoURL : null);
+  const payload = buildLeaderboardPayload(best, grade, targetUid === user.uid ? user.photoURL : null, targetUid === user.uid ? user.avatarDataUrl : null);
   payload.attemptCount = Math.max(1, submitted.length);
   payload.bestAttemptNumber = bestNumber;
   const gradedChronological = chronological.filter((item) => typeof item.totalScoreMilli === "number" && item.gradedAt);
@@ -593,7 +593,10 @@ function renderResultLoadingCard(root) {
   );
 }
 
-async function boot({ user, isAdmin }) {
+async function boot({ user, isAdmin, profile, profilePromise }) {
+  if (!profile && profilePromise) profile = await profilePromise;
+  user.avatarDataUrl = profile?.avatarDataUrl || null;
+  user.gpa = profile?.gpa || null;
   renderHeader($("siteHeader"), {
     user,
     isAdmin,
