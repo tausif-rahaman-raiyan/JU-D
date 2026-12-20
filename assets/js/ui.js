@@ -261,9 +261,16 @@ export function renderHeader(container, { user, isAdmin, active, onSignOut }) {
         type: "button",
         class: "dropdown-item danger",
         role: "menuitem",
-        onClick: () => {
+        onClick: async () => {
           dropdown.hidden = true;
-          onSignOut();
+          const confirmed = await confirmModal({
+            title: "Sign out?",
+            message: "Are you sure you want to sign out of your JU-D account?",
+            confirmLabel: "Yes, sign out",
+            cancelLabel: "Stay signed in",
+            danger: true,
+          });
+          if (confirmed) await onSignOut();
         },
       },
       icon("logOut", 16),
