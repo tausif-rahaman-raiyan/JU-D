@@ -366,19 +366,15 @@ function openEditProfileModal(user, onSaved) {
   let cropY = 0;
   let cropRotation = 0;
   const cropCanvas = el("canvas", { class: "profile-crop-canvas", width: "256", height: "256" });
-  const zoomInput = el("input", { type: "range", min: "1", max: "3", step: "0.05", value: "1", class: "profile-crop-range" });
-  const xInput = el("input", { type: "range", min: "-100", max: "100", step: "1", value: "0", class: "profile-crop-range" });
-  const yInput = el("input", { type: "range", min: "-100", max: "100", step: "1", value: "0", class: "profile-crop-range" });
-  const zoomValue = el("span", { class: "muted text-xs", text: "1.00×" });
   const cropPanel = el("div", { class: "profile-crop-panel" },
-    el("div", { class: "profile-crop-heading" }, el("strong", { text: "Adjust your photo" }), el("span", { class: "muted text-xs", text: "Drag sliders to frame it" })),
+    el("div", { class: "profile-crop-heading" }, el("strong", { text: "Adjust your photo" }), el("span", { class: "muted text-xs", text: "Move and zoom directly on the photo" })),
     el("div", { class: "profile-crop-stage" }, cropCanvas),
-    el("div", { class: "profile-crop-control" }, el("label", { class: "field-label", text: "Zoom" }), el("div", { class: "row", style: { alignItems: "center", gap: "10px" } }, zoomInput, zoomValue)),
-    el("div", { class: "profile-crop-control" }, el("label", { class: "field-label", text: "Horizontal position" }), xInput),
-    el("div", { class: "profile-crop-control" }, el("label", { class: "field-label", text: "Vertical position" }), yInput),
+    el("p", { class: "profile-crop-hint muted text-xs", text: "Drag the photo to move it · Scroll or pinch to zoom" }),
     el("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "− Zoom", onClick: () => { cropZoom = Math.max(1, Math.round((cropZoom - 0.15) * 100) / 100); renderCrop(); } }),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "+ Zoom", onClick: () => { cropZoom = Math.min(4, Math.round((cropZoom + 0.15) * 100) / 100); renderCrop(); } }),
       el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Rotate 90°", onClick: () => { cropRotation = (cropRotation + 90) % 360; renderCrop(); } }),
-      el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Reset crop", onClick: () => { cropZoom = 1; cropX = 0; cropY = 0; cropRotation = 0; zoomInput.value = "1"; xInput.value = "0"; yInput.value = "0"; renderCrop(); } })
+      el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Reset", onClick: () => { cropZoom = 1; cropX = 0; cropY = 0; cropRotation = 0; renderCrop(); } })
     )
   );
   cropPanel.hidden = true;
@@ -407,9 +403,51 @@ function openEditProfileModal(user, onSaved) {
     photoInput.value = "";
     syncPreview();
   };
-  zoomInput.addEventListener("input", () => { cropZoom = Number(zoomInput.value); renderCrop(); });
-  xInput.addEventListener("input", () => { cropX = Number(xInput.value); renderCrop(); });
-  yInput.addEventListener("input", () => { cropY = Number(yInput.value); renderCrop(); });
+  const activePointers = new Map();
+  let dragOrigin = null;
+  let pinchOrigin = null;
+  const clampCrop = () => { cropX = Math.max(-128, Math.min(128, cropX)); cropY = Math.max(-128, Math.min(128, cropY)); };
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  cropCanvas.style.touchAction = "none"; cropCanvas.style.cursor = "grab";
+  cropCanvas.addEventListener("pointerdown", (event) => {
+    if (!sourceImage) return;
+    event.preventDefault(); cropCanvas.setPointerCapture(event.pointerId);
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activePointers.size === 1) dragOrigin = { x: event.clientX, y: event.clientY, cropX, cropY };
+    else if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      pinchOrigin = { distance: distance(pts[0], pts[1]), zoom: cropZoom }; dragOrigin = null;
+    }
+    cropCanvas.style.cursor = "grabbing";
+  });
+  cropCanvas.addEventListener("pointermove", (event) => {
+    if (!activePointers.has(event.pointerId)) return;
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activePointers.size >= 2 && pinchOrigin) {
+      const pts = [...activePointers.values()];
+      cropZoom = Math.max(1, Math.min(4, pinchOrigin.zoom * distance(pts[0], pts[1]) / Math.max(1, pinchOrigin.distance)));
+      renderCrop();
+    } else if (dragOrigin) {
+      const rect = cropCanvas.getBoundingClientRect();
+      cropX = dragOrigin.cropX + (event.clientX - dragOrigin.x) * 256 / Math.max(1, rect.width);
+      cropY = dragOrigin.cropY + (event.clientY - dragOrigin.y) * 256 / Math.max(1, rect.height);
+      clampCrop(); renderCrop();
+    }
+  });
+  const endPointer = (event) => {
+    activePointers.delete(event.pointerId); pinchOrigin = null;
+    if (activePointers.size === 1) {
+      const [pt] = activePointers.values(); dragOrigin = { x: pt.x, y: pt.y, cropX, cropY };
+    } else { dragOrigin = null; cropCanvas.style.cursor = "grab"; }
+  };
+  cropCanvas.addEventListener("pointerup", endPointer);
+  cropCanvas.addEventListener("pointercancel", endPointer);
+  cropCanvas.addEventListener("wheel", (event) => {
+    if (!sourceImage) return;
+    event.preventDefault();
+    cropZoom = Math.max(1, Math.min(4, cropZoom * (event.deltaY < 0 ? 1.08 : 0.92)));
+    renderCrop();
+  }, { passive: false });
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     if (!file) return;
