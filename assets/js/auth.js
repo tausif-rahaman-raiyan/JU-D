@@ -21,7 +21,7 @@ import {
   listUserAttempts,
   saveStudentGpa,
   subscribePublishedExams,
-} from "./db.js?v=20261220-display-order-v1";
+} from "./db.js?v=20261220-display-order-v2";
 import { performSignOut, watchAuth } from "./guard.js";
 import { cacheClear, clearAuthHint, sessionCacheGet } from "./state.js";
 import {
