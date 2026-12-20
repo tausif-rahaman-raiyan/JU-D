@@ -1112,3 +1112,8 @@
 .profile-crop-control { display: grid; gap: 5px; }
 .profile-crop-range { width: 100%; min-width: 0; accent-color: var(--primary); }
 .profile-crop-control .row { min-width: 0; }
+
+
+.profile-crop-stage { overflow: hidden; }
+.profile-crop-canvas { display: block; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.profile-crop-hint { margin: 0; text-align: center; }
