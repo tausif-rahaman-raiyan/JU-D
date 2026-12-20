@@ -50,7 +50,7 @@ import {
   setButtonLoading,
   toast,
   updateTabIndicator,
-} from "./ui.js?v=20261220-profile-circle-guide-v3";
+} from "./ui.js?v=20261220-theme-reveal";
 import {
   $,
   LIMITS,
