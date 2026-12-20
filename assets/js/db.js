@@ -272,7 +272,7 @@ export async function updateUserProfile(profile) {
   const photoURL = rawPhoto ? sanitizeHttpUrl(rawPhoto) : null;
   if (rawPhoto && !photoURL) throw new Error("Enter a valid HTTP or HTTPS profile image URL.");
   const avatarDataUrl = typeof profile?.avatarDataUrl === "string" ? profile.avatarDataUrl.trim() : "";
-  if (avatarDataUrl && (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarDataUrl) || avatarDataUrl.length > 60000)) {
+  if (avatarDataUrl && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarDataUrl) || avatarDataUrl.length > 60000)) {
     throw new Error("Profile image data is invalid or too large. Please choose another image.");
   }
 
