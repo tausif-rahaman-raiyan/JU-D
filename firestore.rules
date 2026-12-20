@@ -162,7 +162,8 @@ service cloud.firestore {
         d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
         isValidEmail(d.email) && d.email.lower() == request.auth.token.email.lower() &&
         d.role == (isAdmin() ? 'admin' : 'student') &&
-        (!('photoURL' in d) || d.photoURL == null || isValidUrl(d.photoURL)) &&\n        (!('avatarDataUrl' in d) || isValidAvatarData(d.avatarDataUrl)) &&
+        (!('photoURL' in d) || d.photoURL == null || isValidUrl(d.photoURL)) &&
+        (!('avatarDataUrl' in d) || isValidAvatarData(d.avatarDataUrl)) &&
         d.attemptsStarted == false &&
         d.createdAt == request.time &&
         d.lastLoginAt == request.time;
@@ -439,7 +440,8 @@ service cloud.firestore {
         d.uid == uid &&
         d.examId == examId &&
         d.name is string && d.name.size() >= 1 && d.name.size() <= 120 &&
-        (d.photoURL == null || isValidUrl(d.photoURL)) &&\n        (!('avatarDataUrl' in d) || isValidAvatarData(d.avatarDataUrl)) &&
+        (d.photoURL == null || isValidUrl(d.photoURL)) &&
+        (!('avatarDataUrl' in d) || isValidAvatarData(d.avatarDataUrl)) &&
         d.examMarksMilli is int && d.examMarksMilli >= 0 && d.examMarksMilli <= 50000000 &&
         d.totalMarksMilli is int && d.totalMarksMilli >= 0 && d.totalMarksMilli <= 50000000 &&
         d.examMarksMilli <= d.totalMarksMilli &&
