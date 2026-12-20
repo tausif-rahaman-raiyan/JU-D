@@ -693,7 +693,7 @@ function mountStudentHomeHint(hint) {
   $("homeGreeting").textContent = `Welcome, ${firstName}`;
 
   renderHeader($("siteHeader"), {
-    user: { ...hint, displayName: currentProfile?.name || hint.displayName },
+    user: { ...hint, displayName: currentProfile?.name || hint.displayName, avatarDataUrl: currentProfile?.avatarDataUrl || null, gpa: currentProfile?.gpa || null },
     isAdmin: hint.isAdmin,
     active: "home",
     onSignOut: performSignOut,
@@ -728,7 +728,7 @@ async function mountStudentHome({ user, profile, profilePromise, isAdmin }) {
   $("homeGreeting").textContent = `Welcome, ${firstName}`;
 
   renderHeader($("siteHeader"), {
-    user: { ...user, displayName: profile?.name || user.displayName },
+    user: { ...user, displayName: profile?.name || user.displayName, avatarDataUrl: profile?.avatarDataUrl || null, gpa: profile?.gpa || null },
     isAdmin,
     active: "home",
     onSignOut: performSignOut,
@@ -742,7 +742,7 @@ async function mountStudentHome({ user, profile, profilePromise, isAdmin }) {
     $("homeGreeting").textContent = `Welcome, ${confirmedName}`;
     if (fresh.name && fresh.name !== user.displayName) {
       renderHeader($("siteHeader"), {
-        user: { ...user, displayName: fresh.name },
+        user: { ...user, displayName: fresh.name, avatarDataUrl: fresh.avatarDataUrl || null, gpa: fresh.gpa || null },
         isAdmin,
         active: "home",
         onSignOut: performSignOut,
