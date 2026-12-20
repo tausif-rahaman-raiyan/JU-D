@@ -34,7 +34,7 @@ import {
   toast,
   updateTabIndicator,
   wireThemeButton,
-} from "./ui.js?v=20261220-auth-footer-flex-v2";
+} from "./ui.js?v=20261220-theme-reveal";
 import {
   $,
   EMAIL_PATTERN,
