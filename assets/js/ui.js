@@ -360,11 +360,61 @@ function openEditProfileModal(user, onSaved) {
   const fileInput = el("input", {
     type: "file", class: "input", accept: "image/png,image/jpeg,image/webp",
   });
+  let sourceImage = null;
+  let cropZoom = 1;
+  let cropX = 0;
+  let cropY = 0;
+  let cropRotation = 0;
+  const cropCanvas = el("canvas", { class: "profile-crop-canvas", width: "256", height: "256" });
+  const zoomInput = el("input", { type: "range", min: "1", max: "3", step: "0.05", value: "1", class: "profile-crop-range" });
+  const xInput = el("input", { type: "range", min: "-100", max: "100", step: "1", value: "0", class: "profile-crop-range" });
+  const yInput = el("input", { type: "range", min: "-100", max: "100", step: "1", value: "0", class: "profile-crop-range" });
+  const zoomValue = el("span", { class: "muted text-xs", text: "1.00×" });
+  const cropPanel = el("div", { class: "profile-crop-panel" },
+    el("div", { class: "profile-crop-heading" }, el("strong", { text: "Adjust your photo" }), el("span", { class: "muted text-xs", text: "Drag sliders to frame it" })),
+    el("div", { class: "profile-crop-stage" }, cropCanvas),
+    el("div", { class: "profile-crop-control" }, el("label", { class: "field-label", text: "Zoom" }), el("div", { class: "row", style: { alignItems: "center", gap: "10px" } }, zoomInput, zoomValue)),
+    el("div", { class: "profile-crop-control" }, el("label", { class: "field-label", text: "Horizontal position" }), xInput),
+    el("div", { class: "profile-crop-control" }, el("label", { class: "field-label", text: "Vertical position" }), yInput),
+    el("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Rotate 90°", onClick: () => { cropRotation = (cropRotation + 90) % 360; renderCrop(); } }),
+      el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Reset crop", onClick: () => { cropZoom = 1; cropX = 0; cropY = 0; cropRotation = 0; zoomInput.value = "1"; xInput.value = "0"; yInput.value = "0"; renderCrop(); } })
+    )
+  );
+  cropPanel.hidden = true;
+  const renderCrop = () => {
+    if (!sourceImage) return;
+    const ctx = cropCanvas.getContext("2d");
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.save();
+    ctx.translate(128 + cropX, 128 + cropY);
+    ctx.rotate(cropRotation * Math.PI / 180);
+    const rotated = cropRotation % 180 !== 0;
+    const w = rotated ? sourceImage.height : sourceImage.width;
+    const h = rotated ? sourceImage.width : sourceImage.height;
+    const scale = Math.max(256 / w, 256 / h) * cropZoom;
+    ctx.scale(scale, scale);
+    ctx.drawImage(sourceImage, -sourceImage.width / 2, -sourceImage.height / 2);
+    ctx.restore();
+    currentPhoto = cropCanvas.toDataURL("image/jpeg", 0.76);
+    if (currentPhoto.length > 60000) {
+      const compact = document.createElement("canvas");
+      compact.width = 160; compact.height = 160;
+      compact.getContext("2d").drawImage(cropCanvas, 0, 0, 160, 160);
+      currentPhoto = compact.toDataURL("image/jpeg", 0.68);
+    }
+    zoomValue.textContent = cropZoom.toFixed(2) + "×";
+    photoInput.value = "";
+    syncPreview();
+  };
+  zoomInput.addEventListener("input", () => { cropZoom = Number(zoomInput.value); renderCrop(); });
+  xInput.addEventListener("input", () => { cropX = Number(xInput.value); renderCrop(); });
+  yInput.addEventListener("input", () => { cropY = Number(yInput.value); renderCrop(); });
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
-      toast("Choose an image file smaller than 8 MB.", "danger");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
+      toast("Choose a JPG, PNG or WebP image smaller than 8 MB.", "danger");
       fileInput.value = "";
       return;
     }
@@ -374,23 +424,12 @@ function openEditProfileModal(user, onSaved) {
       const image = new Image();
       image.onerror = () => toast("Could not open this image.", "danger");
       image.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = 160;
-        canvas.height = 160;
-        const ctx = canvas.getContext("2d");
-        const scale = Math.max(160 / image.width, 160 / image.height);
-        const sw = 160 / scale;
-        const sh = 160 / scale;
-        ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, 160, 160);
-        currentPhoto = canvas.toDataURL("image/jpeg", 0.7);
-        if (currentPhoto.length > 60000) {
-          currentPhoto = "";
-          toast("Image is too large after compression. Choose another image.", "danger");
-          return;
-        }
-        photoInput.value = "";
-        syncPreview();
-        toast("Image ready. Save profile to store it in your database.", "success");
+        sourceImage = image;
+        cropZoom = 1; cropX = 0; cropY = 0; cropRotation = 0;
+        zoomInput.value = "1"; xInput.value = "0"; yInput.value = "0";
+        cropPanel.hidden = false;
+        renderCrop();
+        toast("Photo loaded. Adjust the crop, then save your profile.", "success");
       };
       image.src = String(reader.result || "");
     };
@@ -439,8 +478,8 @@ function openEditProfileModal(user, onSaved) {
     el("div", { class: "field" },
       el("label", { class: "field-label", text: "Display name" }), nameInput),
     el("div", { class: "field" },
-      el("label", { class: "field-label", text: "Profile picture upload" }), fileInput),
-    el("p", { class: "text-xs muted", text: "Images are resized and saved directly in your JU-D database." }),
+      el("label", { class: "field-label", text: "Profile picture upload" }), fileInput, cropPanel),
+    el("p", { class: "text-xs muted", text: "Crop, zoom, reposition and rotate your photo before saving." }),
     el("details", { class: "profile-url-fallback" },
       el("summary", { class: "field-label", text: "Or use a profile picture URL" }), photoInput),
     gpaBox
