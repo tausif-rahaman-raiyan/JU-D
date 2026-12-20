@@ -299,11 +299,22 @@
   }
 }
 
+@media (max-width: 768px) {
+  .auth-page { min-height: 100svh; display: flex; flex-direction: column; }
+  .auth-hero { padding: 16px 18px 10px; background: transparent; color: var(--text); overflow: visible; }
+  .auth-hero::after, .auth-hero-body, .auth-hero-points { display: none; }
+  .auth-hero > .auth-hero-brand { color: var(--text); font-size: var(--text-base); }
+  .auth-hero-mark { width: 30px; height: 30px; color: #fff; background: var(--primary); border: 0; }
+  .auth-panel { flex: 1; justify-content: flex-start; padding: 10px 16px 28px; }
+  .auth-theme-corner { position: absolute; top: 8px; right: 16px; }
+  .auth-card { width: min(100%, 420px); padding: 20px 18px; border-radius: 16px; box-shadow: none; }
+  .auth-card-head { margin-bottom: 14px; }
+  .auth-card-head h2 { font-size: 1.35rem; }
+  .auth-card-head p { font-size: 0.82rem; }
+  .auth-form { gap: 10px; margin-top: 14px; }
+  .auth-divider { margin-block: 10px; }
+}
 @media (max-width: 480px) {
-  .auth-hero-points {
-    gap: var(--space-2);
-  }
-  .gpa-grid {
-    grid-template-columns: 1fr;
-  }
+  .auth-hero-points { gap: var(--space-2); }
+  .gpa-grid { grid-template-columns: 1fr; }
 }
