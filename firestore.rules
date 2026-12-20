@@ -80,7 +80,9 @@ service cloud.firestore {
       return v == null || (
         v is string &&
         v.size() <= 60000 &&
-        v.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+
+        v.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+      );
+    }
 
     function isValidRepoQuestionsPath(v) {
       return v is string &&
@@ -435,12 +437,12 @@ service cloud.firestore {
       return isValidId(examId) &&
         isValidId(uid) &&
         d.keys().hasAll([
-          'uid', 'examId', 'name', 'photoURL', 'avatarDataUrl', 'examMarksMilli', 'totalMarksMilli',
+          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
           'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptNumber', 'bestAttemptId', 'lastAttemptId'
         ]) &&
         d.keys().hasOnly([
-          'uid', 'examId', 'name', 'photoURL', 'examMarksMilli', 'totalMarksMilli',
+          'uid', 'examId', 'name', 'photoURL', 'avatarDataUrl', 'examMarksMilli', 'totalMarksMilli',
           'gpaMarksMilli', 'totalScoreMilli', 'maxTotalMilli', 'correct', 'wrong',
           'skipped', 'timeTakenSeconds', 'verified', 'submittedAt', 'gradedAt', 'attemptCount', 'bestAttemptNumber', 'bestAttemptId', 'lastAttemptId'
         ]) &&
