@@ -103,7 +103,7 @@ function renderPodium(items, mode) {
         "div",
         { class: `podium-card rank-${rank}-card` },
         renderRankCell(rank),
-        createAvatar(row.name, row.photoURL),
+        createAvatar(row.name, row.avatarDataUrl || row.photoURL),
         el("strong", { class: "truncate", style: { maxWidth: "100%" }, text: sanitizeName(row.name) }),
         el("div", { class: "podium-score", text: scoreLabel }),
         el("span", { class: "text-xs muted tnum", text: subLabel })
@@ -183,7 +183,7 @@ function renderPerExamRows(examId, rows) {
             el(
               "div",
               { class: "user-cell" },
-              createAvatar(row.name, row.photoURL),
+              createAvatar(row.name, row.avatarDataUrl || row.photoURL),
               el("span", { class: "font-semibold truncate", text: sanitizeName(row.name) }),
               isMe ? el("span", { class: "chip-static chip-primary", text: "You" }) : null
             )
@@ -301,7 +301,7 @@ async function loadOverall() {
           agg = {
             uid,
             name: row.name || "Student",
-            photoURL: row.photoURL || null,
+            photoURL: row.photoURL || null,\n            avatarDataUrl: row.avatarDataUrl || null,
             examsTaken: 0,
             totalSumMilli: 0,
             maxSumMilli: 0,
@@ -317,7 +317,7 @@ async function loadOverall() {
         agg.examSumMilli += Number(row.examMarksMilli || 0);
         agg.gpaSumMilli += Number(row.gpaMarksMilli || 0);
         agg.timeSum += Number(row.timeTakenSeconds || 0);
-        if (row.photoURL && !agg.photoURL) agg.photoURL = row.photoURL;
+        if (row.photoURL && !agg.photoURL) agg.photoURL = row.photoURL;\n        if (row.avatarDataUrl && !agg.avatarDataUrl) agg.avatarDataUrl = row.avatarDataUrl;
       }
     });
 
@@ -389,7 +389,7 @@ async function loadOverall() {
             el(
               "div",
               { class: "user-cell" },
-              createAvatar(row.name, row.photoURL),
+              createAvatar(row.name, row.avatarDataUrl || row.photoURL),
               el("span", { class: "font-semibold truncate", text: sanitizeName(row.name) }),
               isMe ? el("span", { class: "chip-static chip-primary", text: "You" }) : null
             )
