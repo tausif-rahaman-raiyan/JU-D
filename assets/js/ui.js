@@ -354,7 +354,7 @@ function openEditProfileModal(user, onSaved) {
     autocomplete: "name", placeholder: "Your display name",
   });
   const photoInput = el("input", {
-    type: "url", class: "input", value: currentPhoto,
+    type: "url", class: "input", value: sanitizeHttpUrl(user?.photoURL) || "",
     placeholder: "https://example.com/profile.jpg",
   });
   const fileInput = el("input", {
@@ -408,14 +408,42 @@ function openEditProfileModal(user, onSaved) {
   };
   nameInput.addEventListener("input", syncPreview);
   photoInput.addEventListener("input", () => { currentPhoto = ""; syncPreview(); });
+  const gpa = user?.gpa || null;
+  const gpaValues = el("p", {
+    class: "text-xs muted profile-gpa-values",
+    text: gpa
+      ? "SSC " + Number(gpa.ssc).toFixed(2) + " · HSC " + Number(gpa.hsc).toFixed(2) + " · GPA Marks " + Number(gpa.gpaMarks).toFixed(2) + " / 10"
+      : "Add your SSC and HSC GPA details here.",
+  });
+  const gpaBox = el("div", { class: "profile-gpa-box" },
+    el("div", { class: "row-between" },
+      el("strong", { text: "Admission GPA" }),
+      el("button", {
+        type: "button", class: "btn btn-secondary btn-sm", text: gpa ? "Update GPA" : "Add GPA",
+        onClick: () => openGpaModal({
+          initial: user?.gpa || null,
+          required: false,
+          onSave: async (calc) => {
+            await saveStudentGpa(user.uid, calc);
+            user.gpa = calc;
+            gpaValues.textContent = "SSC " + calc.ssc.toFixed(2) + " · HSC " + calc.hsc.toFixed(2) + " · GPA Marks " + calc.gpaMarks.toFixed(2) + " / 10";
+          },
+        }),
+      })
+    ),
+    gpaValues
+  );
   const content = el(
     "div", { class: "stack-3" },
     preview,
     el("div", { class: "field" },
       el("label", { class: "field-label", text: "Display name" }), nameInput),
     el("div", { class: "field" },
-      el("label", { class: "field-label", text: "Profile picture URL" }), photoInput),
-    el("p", { class: "text-xs muted", text: "Use a public HTTPS image URL. Leave it empty to use your initials." })
+      el("label", { class: "field-label", text: "Profile picture upload" }), fileInput),
+    el("p", { class: "text-xs muted", text: "Images are resized and saved directly in your JU-D database." }),
+    el("details", { class: "profile-url-fallback" },
+      el("summary", { class: "field-label", text: "Or use a profile picture URL" }), photoInput),
+    gpaBox
   );
   let modal;
   const saveBtn = el("button", {
