@@ -20,8 +20,8 @@
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap"></noscript>
   <link rel="stylesheet" href="./assets/css/tokens.css">
   <link rel="stylesheet" href="./assets/css/base.css">
-  <link rel="stylesheet" href="./assets/css/components.css">
-  <link rel="stylesheet" href="./assets/css/admin.css">
+  <link rel="stylesheet" href="./assets/css/components.css?v=20261220-profile-drag-v1">
+  <link rel="stylesheet" href="./assets/css/admin.css?v=20261220-display-order-v1">
   <script>
     (function () {
       try {
@@ -58,6 +58,7 @@
         <div class="tabs" role="tablist" aria-label="Admin sections" id="adminTabs">
           <button type="button" class="tab-btn" role="tab" aria-selected="true" data-admin-tab="dashboard">Dashboard</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="exams">Exams</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="order">Display Order</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="editor">Create / Edit Exam</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="attempts">Attempts</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="students">Students</button>
@@ -71,6 +72,6 @@
   </div>
 
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="./assets/js/admin.js?v=20261217-rich-images-v1"></script>
+  <script type="module" src="./assets/js/admin.js?v=20261220-display-order-v1"></script>
 </body>
 </html>
