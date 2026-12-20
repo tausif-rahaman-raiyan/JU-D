@@ -303,11 +303,12 @@
 /* Mobile auth layout: top-aligned content and theme control pinned to the top edge. */
 @media (max-width: 768px) {
   .auth-page {
-    min-height: auto;
+    min-height: 0;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    padding: max(8px, env(safe-area-inset-top)) 0 12px;
+    padding: max(5px, env(safe-area-inset-top)) 0 5px;
     background:
       radial-gradient(ellipse at 12% 0%, rgba(59,130,246,.14), transparent 42%),
       radial-gradient(ellipse at 100% 88%, rgba(99,102,241,.08), transparent 42%),
@@ -315,7 +316,7 @@
   }
   .auth-hero {
     flex: 0 0 auto;
-    padding: 8px 20px 5px;
+    padding: 6px 20px 3px;
     background: transparent;
     color: var(--text);
     overflow: visible;
@@ -343,12 +344,12 @@
   .auth-hero-body {
     display: block;
     width: min(100%, 460px);
-    margin: 8px auto 0;
+    margin: 6px auto 0;
     padding: 0 1px;
   }
   .auth-hero-body h1 {
     color: var(--text);
-    font-size: clamp(1.12rem, 4.5vw, 1.35rem);
+    font-size: clamp(1.2rem, 4.8vw, 1.42rem);
     line-height: 1.2;
     letter-spacing: -.03em;
     max-width: 32ch;
@@ -358,14 +359,14 @@
     max-width: 52ch;
     margin-top: 4px;
     color: var(--text-muted);
-    font-size: .73rem;
-    line-height: 1.34;
+    font-size: .76rem;
+    line-height: 1.32;
   }
   .auth-panel {
     flex: 0 0 auto;
     width: 100%;
     justify-content: flex-start;
-    padding: 5px 16px 10px;
+    padding: 3px 16px 5px;
   }
   .auth-theme-corner {
     position: fixed;
@@ -383,20 +384,20 @@
   .auth-card {
     width: min(100%, 460px);
     margin-inline: auto;
-    padding: 17px clamp(17px, 4.5vw, 24px) 16px;
+    padding: 14px clamp(17px, 4.5vw, 24px) 13px;
     border: 1px solid var(--border);
     border-radius: 19px;
     background: var(--surface);
     box-shadow: 0 10px 28px rgba(15,23,42,.08);
   }
-  .auth-card-head { margin-bottom: 10px; }
+  .auth-card-head { margin-bottom: 8px; }
   .auth-card-head h2 { font-size: 1.32rem; letter-spacing: -.025em; }
   .auth-card-head p { margin-top: 3px; font-size: .76rem; line-height: 1.35; }
   .tabs-full { margin-bottom: 0; }
-  .auth-form { gap: 7px; margin-top: 9px; }
+  .auth-form { gap: 6px; margin-top: 7px; }
   .auth-link-row { margin-top: -4px; }
-  .auth-divider { margin-block: 7px; }
-  .auth-card .btn-block, .auth-card .btn-google { min-height: 41px; }
+  .auth-divider { margin-block: 6px; }
+  .auth-card .btn-block, .auth-card .btn-google { min-height: 39px; }
   .auth-card .field { gap: 4px; }
   .auth-card input { min-height: 40px; }
 }
