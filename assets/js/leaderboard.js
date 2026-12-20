@@ -12,7 +12,7 @@ import {
   icon,
   renderHeader,
   updateTabIndicator,
-} from "./ui.js";
+} from "./ui.js?v=20261220-profile-drag-v1";
 import {
   $,
   LIMITS,
