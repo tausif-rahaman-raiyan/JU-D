@@ -640,7 +640,9 @@ service cloud.firestore {
       ) || (
         isOwner(uid) && isPublishedExam(examId) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL', 'avatarDataUrl']) &&
-        isValidLeaderboardEntry(incoming(), examId, uid)
+        incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 120 &&
+        (!('photoURL' in incoming()) || incoming().photoURL == null || isValidUrl(incoming().photoURL)) &&
+        (!('avatarDataUrl' in incoming()) || isValidAvatarData(incoming().avatarDataUrl))
       ) || (
         isOwner(uid) && isPublishedExam(examId) &&
         isValidLeaderboardEntry(incoming(), examId, uid) &&
