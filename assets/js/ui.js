@@ -399,7 +399,6 @@ function openEditProfileModal(user, onSaved) {
       compact.getContext("2d").drawImage(cropCanvas, 0, 0, 160, 160);
       currentPhoto = compact.toDataURL("image/jpeg", 0.68);
     }
-    zoomValue.textContent = cropZoom.toFixed(2) + "×";
     photoInput.value = "";
     syncPreview();
   };
@@ -464,7 +463,6 @@ function openEditProfileModal(user, onSaved) {
       image.onload = () => {
         sourceImage = image;
         cropZoom = 1; cropX = 0; cropY = 0; cropRotation = 0;
-        zoomInput.value = "1"; xInput.value = "0"; yInput.value = "0";
         cropPanel.hidden = false;
         renderCrop();
         toast("Photo loaded. Adjust the crop, then save your profile.", "success");
