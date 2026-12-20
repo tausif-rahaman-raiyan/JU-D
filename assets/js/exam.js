@@ -38,7 +38,7 @@ import {
   renderHeader,
   setButtonLoading,
   toast,
-} from "./ui.js?v=20261220-profile-drag-v2";
+} from "./ui.js?v=20261220-profile-circle-guide-v3";
 import {
   $,
   appendRichContent,
