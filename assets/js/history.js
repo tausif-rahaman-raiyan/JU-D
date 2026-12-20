@@ -5,7 +5,7 @@
 import { getExamLeaderboard, listUserAttempts } from "./db.js?v=20261217-best-attempts-v4";
 import { performSignOut, watchAuth } from "./guard.js";
 import { sessionCacheGet } from "./state.js";
-import { createEmptyState, renderHeader } from "./ui.js?v=20261220-profile-drag-v1";
+import { createEmptyState, renderHeader } from "./ui.js?v=20261220-profile-drag-v2";
 import {
   $,
   LIMITS,
