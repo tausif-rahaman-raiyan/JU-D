@@ -804,14 +804,16 @@ export async function saveExamWithQuestions(meta, questions, editingId = null) {
 
   if (editingId) {
     const existingSnap = await fsRun(OperationType.GET, examPath, () => getDoc(examRef));
-    const existingCreated = existingSnap.exists() ? existingSnap.data()?.createdAt : null;
+    const existingData = existingSnap.exists() ? existingSnap.data() : null;
+    const existingCreated = existingData?.createdAt;
     const preservedCreatedAt =
       existingCreated instanceof Timestamp || typeof existingCreated?.toMillis === "function"
         ? existingCreated
         : serverTimestamp();
-    // Use setDoc with preserved createdAt so any legacy unknown fields are cleanly removed.
+    const preservedDisplayOrder = Number.isInteger(existingData?.displayOrder) ? existingData.displayOrder : null;
+    // Keep the administrator's card order when an exam is edited.
     await fsRun(existingSnap.exists() ? OperationType.UPDATE : OperationType.CREATE, examPath, () =>
-      setDoc(examRef, { ...payload, createdAt: preservedCreatedAt })
+      setDoc(examRef, { ...payload, ...(preservedDisplayOrder ? { displayOrder: preservedDisplayOrder } : {}), createdAt: preservedCreatedAt })
     );
     const [oldQ, oldK] = await Promise.all([
       fsRun(OperationType.LIST, `exams/${id}/questions`, () =>
