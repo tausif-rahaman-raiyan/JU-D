@@ -1,0 +1,1057 @@
+{
+  "exam": {
+    "id": "ju-d-unit-iq-mental-ability-80-question-master-set-05",
+    "title": "JU D-Unit IQ & Mental Ability 80-Question Master Set - 05",
+    "description": "",
+    "subject": "Botany",
+    "durationMinutes": 50,
+    "totalQuestions": 80,
+    "marksPerQuestion": 1.125,
+    "negativeMarking": 0.2,
+    "shuffleQuestions": false,
+    "shuffleOptions": false,
+    "instructions": []
+  },
+  "questions": [
+    {
+      "id": "1",
+      "question": "Find the next number in the series: 3, 8, 15, 24, 35, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "50",
+        "B": "48",
+        "C": "46",
+        "D": "45"
+      },
+      "image": null,
+      "order": 0
+    },
+    {
+      "id": "2",
+      "question": "নিচের সংখ্যা ধারাটির পরবর্তী সংখ্যা কত? 4, 9, 25, 49, 121, 169, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "289",
+        "B": "225",
+        "C": "361",
+        "D": "256"
+      },
+      "image": null,
+      "order": 1
+    },
+    {
+      "id": "3",
+      "question": "Which number replaces the question mark? 2, 12, 36, 80, 150, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "216",
+        "B": "264",
+        "C": "252",
+        "D": "240"
+      },
+      "image": null,
+      "order": 2
+    },
+    {
+      "id": "4",
+      "question": "ধারাটির পরবর্তী সংখ্যাটি কত? 90, 81, 73, 66, 60, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "55",
+        "B": "54",
+        "C": "56",
+        "D": "53"
+      },
+      "image": null,
+      "order": 3
+    },
+    {
+      "id": "5",
+      "question": "Find the wrong number in the series: 1, 8, 27, 64, 120, 216, 343",
+      "subject": "IQ",
+      "options": {
+        "A": "120",
+        "B": "64",
+        "C": "216",
+        "D": "343"
+      },
+      "image": null,
+      "order": 4
+    },
+    {
+      "id": "6",
+      "question": "নিচের ধারাটির শূন্যস্থানে কোন সংখ্যাটি বসবে? 1, 4, 13, 40, 121, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "360",
+        "B": "370",
+        "C": "364",
+        "D": "363"
+      },
+      "image": null,
+      "order": 5
+    },
+    {
+      "id": "7",
+      "question": "Determine the next term in the Tribonacci-style series: 1, 1, 2, 4, 7, 13, 24, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "44",
+        "B": "46",
+        "C": "48",
+        "D": "41"
+      },
+      "image": null,
+      "order": 6
+    },
+    {
+      "id": "8",
+      "question": "ধারাটির পরবর্তী সংখ্যা কত? 64, 32, 48, 24, 36, 18, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "27",
+        "B": "24",
+        "C": "30",
+        "D": "9"
+      },
+      "image": null,
+      "order": 7
+    },
+    {
+      "id": "9",
+      "question": "What number comes next? 5, 16, 49, 104, 181, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "290",
+        "B": "260",
+        "C": "280",
+        "D": "270"
+      },
+      "image": null,
+      "order": 8
+    },
+    {
+      "id": "10",
+      "question": "নিচের ভগ্নাংশ ধারাটির পরবর্তী পদটি কত? 2/3, 4/9, 8/27, 16/81, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "32/162",
+        "B": "32/243",
+        "C": "64/243",
+        "D": "24/243"
+      },
+      "image": null,
+      "order": 9
+    },
+    {
+      "id": "11",
+      "question": "Complete the letter sequence: B, D, G, K, P, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "U",
+        "B": "V",
+        "C": "T",
+        "D": "W"
+      },
+      "image": null,
+      "order": 10
+    },
+    {
+      "id": "12",
+      "question": "অবরোহী বর্ণধারাটির পরবর্তী বর্ণ কোনটি? Z, W, S, N, H, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "C",
+        "B": "D",
+        "C": "B",
+        "D": "A"
+      },
+      "image": null,
+      "order": 11
+    },
+    {
+      "id": "13",
+      "question": "If the alphabet is written in reverse order (Z to A), which letter is 6th to the right of the 13th letter from the left?",
+      "subject": "IQ",
+      "options": {
+        "A": "J",
+        "B": "I",
+        "C": "G",
+        "D": "H"
+      },
+      "image": null,
+      "order": 12
+    },
+    {
+      "id": "14",
+      "question": "'DIABETES' শব্দের বর্ণগুলোকে ইংরেজি বর্ণানুক্রমে (A থেকে Z) সাজালে বাম দিক থেকে ৪র্থ বর্ণটি কোনটি হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "E",
+        "B": "I",
+        "C": "B",
+        "D": "D"
+      },
+      "image": null,
+      "order": 13
+    },
+    {
+      "id": "15",
+      "question": "Find the missing alphanumeric term: A1, C4, E9, G16, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "H25",
+        "B": "I20",
+        "C": "J25",
+        "D": "I25"
+      },
+      "image": null,
+      "order": 14
+    },
+    {
+      "id": "16",
+      "question": "এলোমেলো বর্ণগুলো 'A R T H E' সাজিয়ে অর্থপূর্ণ শব্দ তৈরি করলে সেটি কোন গ্রহের নাম হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "HEART",
+        "B": "VENUS",
+        "C": "MARS",
+        "D": "EARTH"
+      },
+      "image": null,
+      "order": 15
+    },
+    {
+      "id": "17",
+      "question": "How many pairs of letters in the word 'GOLDEN' have the same number of letters between them as in the English alphabet?",
+      "subject": "IQ",
+      "options": {
+        "A": "3",
+        "B": "2",
+        "C": "0",
+        "D": "1"
+      },
+      "image": null,
+      "order": 16
+    },
+    {
+      "id": "18",
+      "question": "'KIDNEY' শব্দের বর্ণগুলো ইংরেজি বর্ণানুক্রমে সাজালে নিচের কোন বর্ণটির অবস্থান পরিবর্তন হবে না?",
+      "subject": "IQ",
+      "options": {
+        "A": "I",
+        "B": "K",
+        "C": "Y",
+        "D": "E"
+      },
+      "image": null,
+      "order": 17
+    },
+    {
+      "id": "19",
+      "question": "If 'NEURON' is coded as 'ENRUNO' (adjacent letters swapped in pairs), how is 'ENZYME' coded?",
+      "subject": "IQ",
+      "options": {
+        "A": "NEYZEM",
+        "B": "ENYZEM",
+        "C": "NEYZME",
+        "D": "NEZYEM"
+      },
+      "image": null,
+      "order": 18
+    },
+    {
+      "id": "20",
+      "question": "কোনো সাংকেতিক ভাষায় 'TIGER' কে 'GRTVI' (বিপরীত বর্ণের নিয়ম: A↔Z) লেখা হলে, 'HEART' কে কী লেখা হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "SUZIG",
+        "B": "SVZIG",
+        "C": "SVZIH",
+        "D": "SVYIG"
+      },
+      "image": null,
+      "order": 19
+    },
+    {
+      "id": "21",
+      "question": "In a code language, 'BLOOD' is written as 'EKRNG' (+3, −1 alternating). How is 'NERVE' written?",
+      "subject": "IQ",
+      "options": {
+        "A": "QDUVH",
+        "B": "QDUUH",
+        "C": "QDRUH",
+        "D": "QETUH"
+      },
+      "image": null,
+      "order": 20
+    },
+    {
+      "id": "22",
+      "question": "যদি ইংরেজি বর্ণের অবস্থান অনুযায়ী HEART = 52 এবং LIVER = 66 হয়, তবে PULSE এর মান কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "72",
+        "B": "71",
+        "C": "74",
+        "D": "73"
+      },
+      "image": null,
+      "order": 21
+    },
+    {
+      "id": "23",
+      "question": "If '÷' means '+', '−' means '÷', '×' means '−', and '+' means '×', evaluate: 24 − 6 ÷ 4 × 3 + 2",
+      "subject": "IQ",
+      "options": {
+        "A": "6",
+        "B": "2",
+        "C": "8",
+        "D": "4"
+      },
+      "image": null,
+      "order": 22
+    },
+    {
+      "id": "24",
+      "question": "কোনো সংকেত ভাষায় 'go home now' = 'ra si mu', 'home is far' = 'si ka po', এবং 'now come far' = 'mu ti po' হলে 'home' শব্দের সংকেত কোনটি?",
+      "subject": "IQ",
+      "options": {
+        "A": "ra",
+        "B": "si",
+        "C": "mu",
+        "D": "po"
+      },
+      "image": null,
+      "order": 23
+    },
+    {
+      "id": "25",
+      "question": "In a certain code, 'DOCTOR' is written as 'FQEVQT'. How is 'NURSE' written backwards in that same +2 shift code?",
+      "subject": "IQ",
+      "options": {
+        "A": "GUTWP",
+        "B": "PVTUG",
+        "C": "PWTUG",
+        "D": "LSPQC"
+      },
+      "image": null,
+      "order": 24
+    },
+    {
+      "id": "26",
+      "question": "যদি 'আকাশ' কে 'মাটি', 'মাটি' কে 'জল', 'জল' কে 'আগুন' এবং 'আগুন' কে 'বায়ু' বলা হয়, তবে তৃষ্ণা পেলে মানুষ কী পান করবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "মাটি",
+        "B": "জল",
+        "C": "বায়ু",
+        "D": "আগুন"
+      },
+      "image": null,
+      "order": 25
+    },
+    {
+      "id": "27",
+      "question": "Cardiology : Heart :: Neurology : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "Liver",
+        "B": "Lungs",
+        "C": "Kidney",
+        "D": "Nervous System"
+      },
+      "image": null,
+      "order": 26
+    },
+    {
+      "id": "28",
+      "question": "ওয়াট : ক্ষমতা :: জুল : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "শক্তি",
+        "B": "বল",
+        "C": "চাপ",
+        "D": "বিভব"
+      },
+      "image": null,
+      "order": 27
+    },
+    {
+      "id": "29",
+      "question": "Complete the analogy: 7 : 50 :: 9 : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "82",
+        "B": "90",
+        "C": "72",
+        "D": "80"
+      },
+      "image": null,
+      "order": 28
+    },
+    {
+      "id": "30",
+      "question": "মাইক্রোস্কোপ : ক্ষুদ্র বস্তু :: টেলিস্কোপ : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "তাপমাত্রা",
+        "B": "চৌম্বক ক্ষেত্র",
+        "C": "দূরবর্তী বস্তু",
+        "D": "শব্দতরঙ্গ"
+      },
+      "image": null,
+      "order": 29
+    },
+    {
+      "id": "31",
+      "question": "Anemometer : Wind Speed :: Ammeter : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "Voltage",
+        "B": "Resistance",
+        "C": "Atmospheric Pressure",
+        "D": "Electric Current"
+      },
+      "image": null,
+      "order": 30
+    },
+    {
+      "id": "32",
+      "question": "সোনা : Au :: রূপা : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "Ag",
+        "B": "Cu",
+        "C": "Hg",
+        "D": "Fe"
+      },
+      "image": null,
+      "order": 31
+    },
+    {
+      "id": "33",
+      "question": "Sculptor : Chisel :: Painter : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "Hammer",
+        "B": "Book",
+        "C": "Brush",
+        "D": "Scalpel"
+      },
+      "image": null,
+      "order": 32
+    },
+    {
+      "id": "34",
+      "question": "ঢাকা : বুড়িগঙ্গা :: চট্টগ্রাম : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "সুরমা",
+        "B": "পদ্মা",
+        "C": "যমুনা",
+        "D": "কর্ণফুলী"
+      },
+      "image": null,
+      "order": 33
+    },
+    {
+      "id": "35",
+      "question": "Choose the odd one out:",
+      "subject": "IQ",
+      "options": {
+        "A": "Mercury",
+        "B": "Iron",
+        "C": "Copper",
+        "D": "Gold"
+      },
+      "image": null,
+      "order": 34
+    },
+    {
+      "id": "36",
+      "question": "নিচের কোনটি অন্য তিনটি থেকে ভিন্ন (Odd One Out)?",
+      "subject": "IQ",
+      "options": {
+        "A": "ত্রিভুজ",
+        "B": "গোলক",
+        "C": "বর্গক্ষেত্র",
+        "D": "বৃত্ত"
+      },
+      "image": null,
+      "order": 35
+    },
+    {
+      "id": "37",
+      "question": "Find the odd number out: 121, 144, 169, 195",
+      "subject": "IQ",
+      "options": {
+        "A": "121",
+        "B": "195",
+        "C": "169",
+        "D": "144"
+      },
+      "image": null,
+      "order": 36
+    },
+    {
+      "id": "38",
+      "question": "কোন অঙ্গাণুটি গঠনগতভাবে অন্য তিনটি থেকে ভিন্ন?",
+      "subject": "IQ",
+      "options": {
+        "A": "মাইটোকন্ড্রিয়া",
+        "B": "নিউক্লিয়াস",
+        "C": "রাইবোসোম",
+        "D": "ক্লোরোপ্লাস্ট"
+      },
+      "image": null,
+      "order": 37
+    },
+    {
+      "id": "39",
+      "question": "Identify the odd letter pair out:",
+      "subject": "IQ",
+      "options": {
+        "A": "BD",
+        "B": "NQ",
+        "C": "IK",
+        "D": "EG"
+      },
+      "image": null,
+      "order": 38
+    },
+    {
+      "id": "40",
+      "question": "নিচের কোন ভিটামিনটি দ্রবণীয়তার ভিত্তিতে অন্য তিনটি থেকে ভিন্ন?",
+      "subject": "IQ",
+      "options": {
+        "A": "ভিটামিন A",
+        "B": "ভিটামিন C",
+        "C": "ভিটামিন K",
+        "D": "ভিটামিন D"
+      },
+      "image": null,
+      "order": 39
+    },
+    {
+      "id": "41",
+      "question": "Pointing to a girl, Hasan said, 'She is the daughter of the only son of my mother.' How is the girl related to Hasan?",
+      "subject": "IQ",
+      "options": {
+        "A": "Cousin",
+        "B": "Niece",
+        "C": "Daughter",
+        "D": "Sister"
+      },
+      "image": null,
+      "order": 40
+    },
+    {
+      "id": "42",
+      "question": "A হলো B-এর বাবা, C হলো B-এর বোন, এবং D হলো C-এর মা। D-এর সাথে A-এর সম্পর্ক কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "বোন",
+        "B": "কন্যা",
+        "C": "স্ত্রী",
+        "D": "মা"
+      },
+      "image": null,
+      "order": 41
+    },
+    {
+      "id": "43",
+      "question": "If X − Y means X is the wife of Y; X + Y means X is the son of Y; and X ÷ Y means X is the brother of Y, what does A + B − C mean?",
+      "subject": "IQ",
+      "options": {
+        "A": "C is A's grandfather",
+        "B": "A is C's son",
+        "C": "A is C's nephew",
+        "D": "A is C's brother"
+      },
+      "image": null,
+      "order": 42
+    },
+    {
+      "id": "44",
+      "question": "সাদিয়া একজন পুরুষের দিকে নির্দেশ করে বলল, 'তার বাবা হলেন আমার বাবার একমাত্র ছেলে।' সাদিয়ার সাথে ওই পুরুষের সম্পর্ক কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "বাবা",
+        "B": "চাচা",
+        "C": "ভাই",
+        "D": "ভাতিজা"
+      },
+      "image": null,
+      "order": 43
+    },
+    {
+      "id": "45",
+      "question": "K is the brother of L; M is the daughter of L; N is the sister of K; and O is the brother of M. Who is the uncle of O?",
+      "subject": "IQ",
+      "options": {
+        "A": "K",
+        "B": "M",
+        "C": "L",
+        "D": "N"
+      },
+      "image": null,
+      "order": 44
+    },
+    {
+      "id": "46",
+      "question": "একটি ছবি দেখিয়ে নাঈম বলল, 'এই মহিলা আমার দাদার একমাত্র ছেলের স্ত্রী।' নাঈমের সাথে মহিলার সম্পর্ক কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "ফুফু",
+        "B": "দাদি",
+        "C": "মা",
+        "D": "খালা"
+      },
+      "image": null,
+      "order": 45
+    },
+    {
+      "id": "47",
+      "question": "Tarek walks 7 km North, then turns right and walks 24 km East. How far is he from his starting point?",
+      "subject": "IQ",
+      "options": {
+        "A": "31 km",
+        "B": "26 km",
+        "C": "29 km",
+        "D": "25 km"
+      },
+      "image": null,
+      "order": 46
+    },
+    {
+      "id": "48",
+      "question": "রাশেদ ৯ কিমি পূর্বে গিয়ে ডানে ঘুরে ১২ কিমি দক্ষিণে হাঁটল। এরপর আবার ডানে ঘুরে ৪ কিমি পশ্চিমে গেল। শুরুর বিন্দু থেকে তার সরণ কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "১০ কিমি",
+        "B": "১৫ কিমি",
+        "C": "১৩ কিমি",
+        "D": "১২ কিমি"
+      },
+      "image": null,
+      "order": 47
+    },
+    {
+      "id": "49",
+      "question": "A man facing South turns 135° anticlockwise, then turns 45° clockwise. Which direction is he facing now?",
+      "subject": "IQ",
+      "options": {
+        "A": "North",
+        "B": "North-East",
+        "C": "East",
+        "D": "South-East"
+      },
+      "image": null,
+      "order": 48
+    },
+    {
+      "id": "50",
+      "question": "সকালবেলা সূর্যোদয়ের পর নাদিয়ার ছায়া ঠিক তার ডানদিকে পড়ছিল। নাদিয়া কোন দিকে মুখ করে হাঁটছিল?",
+      "subject": "IQ",
+      "options": {
+        "A": "দক্ষিণ",
+        "B": "উত্তর",
+        "C": "পশ্চিম",
+        "D": "পূর্ব"
+      },
+      "image": null,
+      "order": 49
+    },
+    {
+      "id": "51",
+      "question": "If North-West becomes South and South-West becomes East, what does North become?",
+      "subject": "IQ",
+      "options": {
+        "A": "West",
+        "B": "South-East",
+        "C": "North-East",
+        "D": "South-West"
+      },
+      "image": null,
+      "order": 50
+    },
+    {
+      "id": "52",
+      "question": "একটি ঘড়ি এমনভাবে রাখা হয়েছে যে বিকেল ৩টার সময় ঘণ্টার কাঁটা উত্তর দিকে নির্দেশ করে। তবে মিনিটের কাঁটা কোন দিকে নির্দেশ করবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "উত্তর",
+        "B": "পশ্চিম",
+        "C": "দক্ষিণ",
+        "D": "পূর্ব"
+      },
+      "image": null,
+      "order": 51
+    },
+    {
+      "id": "53",
+      "question": "What is the smaller angle between the hour and minute hands of a clock at 2:40?",
+      "subject": "IQ",
+      "options": {
+        "A": "170°",
+        "B": "150°",
+        "C": "140°",
+        "D": "160°"
+      },
+      "image": null,
+      "order": 52
+    },
+    {
+      "id": "54",
+      "question": "ঘড়িতে যখন ৮:২০ বাজে, তখন ঘণ্টা ও মিনিটের কাঁটার মধ্যবর্তী ক্ষুদ্রতম কোণ কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "১৩০°",
+        "B": "১৪০°",
+        "C": "১২৫°",
+        "D": "১২০°"
+      },
+      "image": null,
+      "order": 53
+    },
+    {
+      "id": "55",
+      "question": "At what time seen in a plane water reflection (horizontal mirror) will a clock reading 4:40 appear to show?",
+      "subject": "IQ",
+      "options": {
+        "A": "1:40",
+        "B": "7:20",
+        "C": "1:50",
+        "D": "2:20"
+      },
+      "image": null,
+      "order": 54
+    },
+    {
+      "id": "56",
+      "question": "ঘড়ির দুটি কাঁটা (ঘণ্টা ও মিনিট) দিনে (২৪ ঘণ্টায়) মোট কতবার পরস্পরের বিপরীত দিকে (১৮০° কোণে) অবস্থান করে?",
+      "subject": "IQ",
+      "options": {
+        "A": "৪৪ বার",
+        "B": "২২ বার",
+        "C": "১১ বার",
+        "D": "২৪ বার"
+      },
+      "image": null,
+      "order": 55
+    },
+    {
+      "id": "57",
+      "question": "If January 1, 2027 is a Friday, what day of the week will it be 120 days later?",
+      "subject": "IQ",
+      "options": {
+        "A": "Friday",
+        "B": "Monday",
+        "C": "Sunday",
+        "D": "Saturday"
+      },
+      "image": null,
+      "order": 56
+    },
+    {
+      "id": "58",
+      "question": "২০২৬ সালের ১৫ আগস্ট শনিবার হলে, ২০২৭ সালের ১৫ আগস্ট কী বার হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "শুক্রবার",
+        "B": "শনিবার",
+        "C": "সোমবার",
+        "D": "রবিবার"
+      },
+      "image": null,
+      "order": 57
+    },
+    {
+      "id": "59",
+      "question": "Which of the following century years IS a leap year?",
+      "subject": "IQ",
+      "options": {
+        "A": "2200",
+        "B": "2400",
+        "C": "2100",
+        "D": "2300"
+      },
+      "image": null,
+      "order": 58
+    },
+    {
+      "id": "60",
+      "question": "পরশুদিন যদি সোমবার হয়, তবে গতকাল কী বার ছিল?",
+      "subject": "IQ",
+      "options": {
+        "A": "বৃহস্পতিবার",
+        "B": "রবিবার",
+        "C": "শনিবার",
+        "D": "শুক্রবার"
+      },
+      "image": null,
+      "order": 59
+    },
+    {
+      "id": "61",
+      "question": "A 150 m long train moving at 72 km/h crosses a 250 m bridge. How many seconds does it take?",
+      "subject": "IQ",
+      "options": {
+        "A": "18 s",
+        "B": "20 s",
+        "C": "25 s",
+        "D": "15 s"
+      },
+      "image": null,
+      "order": 60
+    },
+    {
+      "id": "62",
+      "question": "ক একটি কাজ ১২ দিনে এবং খ ওই কাজটি ১৮ দিনে করতে পারে। তারা দুজন একত্রে কাজটি কত দিনে শেষ করবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "৮ দিন",
+        "B": "৬.৫ দিন",
+        "C": "৭.২ দিন",
+        "D": "১৫ দিন"
+      },
+      "image": null,
+      "order": 61
+    },
+    {
+      "id": "63",
+      "question": "One pipe fills a tank in 6 hours while a leak empties the full tank in 12 hours. If both are open, how long to fill the empty tank?",
+      "subject": "IQ",
+      "options": {
+        "A": "12 hours",
+        "B": "18 hours",
+        "C": "8 hours",
+        "D": "10 hours"
+      },
+      "image": null,
+      "order": 62
+    },
+    {
+      "id": "64",
+      "question": "৪০০০ টাকার বার্ষিক ৮% সরল মুনাফায় ৩ বছরের মুনাফা কত টাকা হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "৮৪০ টাকা",
+        "B": "৯০০ টাকা",
+        "C": "১২০০ টাকা",
+        "D": "৯৬০ টাকা"
+      },
+      "image": null,
+      "order": 63
+    },
+    {
+      "id": "65",
+      "question": "How many times does the digit '0' appear when writing all integers from 1 to 100?",
+      "subject": "IQ",
+      "options": {
+        "A": "9",
+        "B": "12",
+        "C": "11",
+        "D": "10"
+      },
+      "image": null,
+      "order": 64
+    },
+    {
+      "id": "66",
+      "question": "একটি ক্লাবের অনুষ্ঠানে মোট ২৮টি করমর্দন (handshake) হয়েছে এবং প্রত্যেকে প্রত্যেকের সাথে একবার করে হাত মিলিয়েছে। সেখানে মোট কতজন সদস্য উপস্থিত ছিল?",
+      "subject": "IQ",
+      "options": {
+        "A": "৮ জন",
+        "B": "৭ জন",
+        "C": "৯ জন",
+        "D": "১০ জন"
+      },
+      "image": null,
+      "order": 65
+    },
+    {
+      "id": "67",
+      "question": "At a gathering, a father is 3 times as old as his son. After 12 years, he will be twice as old as his son. What is the son's present age?",
+      "subject": "IQ",
+      "options": {
+        "A": "15 years",
+        "B": "12 years",
+        "C": "18 years",
+        "D": "10 years"
+      },
+      "image": null,
+      "order": 66
+    },
+    {
+      "id": "68",
+      "question": "৪৫ জন শিক্ষার্থীর একটি সারিতে করিমের অবস্থান শীর্ষ থেকে ১৬তম হলে, নিচ থেকে তার অবস্থান কততম?",
+      "subject": "IQ",
+      "options": {
+        "A": "২৯তম",
+        "B": "৩১তম",
+        "C": "৩০তম",
+        "D": "২৮তম"
+      },
+      "image": null,
+      "order": 67
+    },
+    {
+      "id": "69",
+      "question": "Statements: (1) All doctors are graduates. (2) Some graduates are writers. Which conclusion MUST be true?",
+      "subject": "IQ",
+      "options": {
+        "A": "Some doctors are writers",
+        "B": "All writers are doctors",
+        "C": "None of these necessarily follows",
+        "D": "All graduates are doctors"
+      },
+      "image": null,
+      "order": 68
+    },
+    {
+      "id": "70",
+      "question": "ছয় বন্ধু P, Q, R, S, T, U উত্তর দিকে মুখ করে এক সারিতে বসে আছে। P আছে সবার বামে এবং T সবার ডানে। Q আছে R-এর ঠিক বামে, S আছে T-এর ঠিক বামে, এবং U আছে R-এর ডানে। বাম থেকে ৩য় স্থানে কে বসে আছে?",
+      "subject": "IQ",
+      "options": {
+        "A": "U",
+        "B": "R",
+        "C": "S",
+        "D": "Q"
+      },
+      "image": null,
+      "order": 69
+    },
+    {
+      "id": "71",
+      "question": "Count the exact total number of SQUARES (of all sizes) in the 2×4 grid shown in the figure:",
+      "subject": "IQ",
+      "options": {
+        "A": "10",
+        "B": "8",
+        "C": "11",
+        "D": "12"
+      },
+      "image": null,
+      "order": 70
+    },
+    {
+      "id": "72",
+      "question": "নিচের বিভক্ত ত্রিভুজটিতে মোট কতটি ত্রিভুজ (triangles) রয়েছে?",
+      "subject": "IQ",
+      "options": {
+        "A": "30",
+        "B": "35",
+        "C": "20",
+        "D": "25"
+      },
+      "image": null,
+      "order": 71
+    },
+    {
+      "id": "73",
+      "question": "Each cross-shaped figure follows the same rule. Find the missing number '?' in the third figure:",
+      "subject": "IQ",
+      "options": {
+        "A": "42",
+        "B": "35",
+        "C": "39",
+        "D": "45"
+      },
+      "image": null,
+      "order": 72
+    },
+    {
+      "id": "74",
+      "question": "পাশের চিত্রে পানির পৃষ্ঠে (Water Surface) থাকা বস্তুটির সঠিক জল-প্রতিবিম্ব (Water Image) কোনটি?",
+      "subject": "IQ",
+      "options": {
+        "A": "Figure A",
+        "B": "Figure B",
+        "C": "Figure C",
+        "D": "Figure D"
+      },
+      "image": null,
+      "order": 73
+    },
+    {
+      "id": "75",
+      "question": "Count the total number of unit cubes in the 3D stack shown below (including hidden cubes supporting the upper layers):",
+      "subject": "IQ",
+      "options": {
+        "A": "10",
+        "B": "12",
+        "C": "11",
+        "D": "13"
+      },
+      "image": null,
+      "order": 74
+    },
+    {
+      "id": "76",
+      "question": "চিত্রে তিনটি গিয়ার পরস্পরের সাথে যুক্ত। গিয়ার A (১২ দাঁত) ঘড়ির কাঁটার দিকে (CW) ৬ বার ঘুরলে, গিয়ার C (২৪ দাঁত) কতবার ও কোন দিকে ঘুরবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "১২ বার, বিপরীত দিকে (CCW)",
+        "B": "৬ বার, ঘড়ির কাঁটার দিকে (CW)",
+        "C": "৩ বার, বিপরীত দিকে (CCW)",
+        "D": "৩ বার, ঘড়ির কাঁটার দিকে (CW)"
+      },
+      "image": null,
+      "order": 75
+    },
+    {
+      "id": "77",
+      "question": "Find the missing number '?' in the 3×3 matrix shown in the image:",
+      "subject": "IQ",
+      "options": {
+        "A": "39",
+        "B": "41",
+        "C": "35",
+        "D": "45"
+      },
+      "image": null,
+      "order": 76
+    },
+    {
+      "id": "78",
+      "question": "চিত্রের অ্যানালগ ঘড়িটি একটি উল্লম্ব দর্পণে (Vertical Mirror) দেখলে সময় কত দেখাবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "৩:৪০",
+        "B": "৩:২০",
+        "C": "২:২০",
+        "D": "২:৪০"
+      },
+      "image": null,
+      "order": 77
+    },
+    {
+      "id": "79",
+      "question": "Based on the Venn diagram of 80 students, how many students study BOTH Physics and Chemistry?",
+      "subject": "IQ",
+      "options": {
+        "A": "16",
+        "B": "12",
+        "C": "10",
+        "D": "14"
+      },
+      "image": null,
+      "order": 78
+    },
+    {
+      "id": "80",
+      "question": "চিত্রে একই অক্ষর-খচিত ছক্কার দুটি অবস্থান দেখানো হয়েছে। ছক্কাটির 'B' লেখা তলের ঠিক বিপরীত তলে কোন অক্ষরটি রয়েছে?",
+      "subject": "IQ",
+      "options": {
+        "A": "D",
+        "B": "E",
+        "C": "A",
+        "D": "C"
+      },
+      "image": null,
+      "order": 79
+    }
+  ]
+}
