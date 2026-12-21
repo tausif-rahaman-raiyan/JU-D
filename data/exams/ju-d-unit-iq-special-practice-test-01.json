@@ -1,0 +1,1063 @@
+{
+  "exam": {
+    "id": "ju-d-unit-iq-special-practice-test-01",
+    "title": "JU D Unit - IQ Special Practice Test 01",
+    "description": "নতুন ৮০টি IQ ও Mental Ability MCQ; আগের সেটের পুনরাবৃত্তি এড়িয়ে তৈরি অনুশীলন সেট।",
+    "subject": "IQ",
+    "durationMinutes": 50,
+    "totalQuestions": 80,
+    "marksPerQuestion": 1.125,
+    "negativeMarking": 0.2,
+    "shuffleQuestions": false,
+    "shuffleOptions": false,
+    "instructions": [
+      "Each correct answer earns 1.125 marks.",
+      "Each wrong answer deducts 0.20 marks.",
+      "Skipped answers award 0 marks.",
+      "You have only one attempt. The timer cannot be paused once started.",
+      "Your answers are auto-saved continuously."
+    ]
+  },
+  "questions": [
+    {
+      "id": "1",
+      "question": "2, 6, 12, 20, 30, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "36",
+        "B": "40",
+        "C": "42",
+        "D": "44"
+      },
+      "image": null,
+      "order": 0
+    },
+    {
+      "id": "2",
+      "question": "3, 8, 15, 24, 35, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "46",
+        "B": "48",
+        "C": "50",
+        "D": "52"
+      },
+      "image": null,
+      "order": 1
+    },
+    {
+      "id": "3",
+      "question": "1, 4, 9, 16, 25, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "30",
+        "B": "35",
+        "C": "36",
+        "D": "49"
+      },
+      "image": null,
+      "order": 2
+    },
+    {
+      "id": "4",
+      "question": "2, 3, 5, 8, 13, 21, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "29",
+        "B": "32",
+        "C": "34",
+        "D": "35"
+      },
+      "image": null,
+      "order": 3
+    },
+    {
+      "id": "5",
+      "question": "81, 27, 9, 3, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "0",
+        "B": "1",
+        "C": "2",
+        "D": "6"
+      },
+      "image": null,
+      "order": 4
+    },
+    {
+      "id": "6",
+      "question": "5, 10, 20, 40, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "60",
+        "B": "70",
+        "C": "80",
+        "D": "100"
+      },
+      "image": null,
+      "order": 5
+    },
+    {
+      "id": "7",
+      "question": "7, 14, 12, 24, 22, 44, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "40",
+        "B": "42",
+        "C": "46",
+        "D": "48"
+      },
+      "image": null,
+      "order": 6
+    },
+    {
+      "id": "8",
+      "question": "100, 96, 88, 76, 60, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "36",
+        "B": "40",
+        "C": "42",
+        "D": "44"
+      },
+      "image": null,
+      "order": 7
+    },
+    {
+      "id": "9",
+      "question": "1, 8, 27, 64, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "100",
+        "B": "121",
+        "C": "125",
+        "D": "216"
+      },
+      "image": null,
+      "order": 8
+    },
+    {
+      "id": "10",
+      "question": "4, 9, 19, 39, 79, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "119",
+        "B": "149",
+        "C": "159",
+        "D": "169"
+      },
+      "image": null,
+      "order": 9
+    },
+    {
+      "id": "11",
+      "question": "13, 18, 28, 43, 63, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "83",
+        "B": "86",
+        "C": "88",
+        "D": "90"
+      },
+      "image": null,
+      "order": 10
+    },
+    {
+      "id": "12",
+      "question": "2, 5, 11, 23, 47, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "93",
+        "B": "94",
+        "C": "95",
+        "D": "96"
+      },
+      "image": null,
+      "order": 11
+    },
+    {
+      "id": "13",
+      "question": "144, 121, 100, 81, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "64",
+        "B": "66",
+        "C": "72",
+        "D": "49"
+      },
+      "image": null,
+      "order": 12
+    },
+    {
+      "id": "14",
+      "question": "3, 6, 11, 18, 27, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "36",
+        "B": "38",
+        "C": "40",
+        "D": "42"
+      },
+      "image": null,
+      "order": 13
+    },
+    {
+      "id": "15",
+      "question": "1, 2, 6, 24, 120, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "480",
+        "B": "600",
+        "C": "720",
+        "D": "840"
+      },
+      "image": null,
+      "order": 14
+    },
+    {
+      "id": "16",
+      "question": "64, 32, 16, 8, 4, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "1",
+        "B": "2",
+        "C": "3",
+        "D": "0"
+      },
+      "image": null,
+      "order": 15
+    },
+    {
+      "id": "17",
+      "question": "11, 22, 21, 42, 41, 82, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "80",
+        "B": "81",
+        "C": "83",
+        "D": "84"
+      },
+      "image": null,
+      "order": 16
+    },
+    {
+      "id": "18",
+      "question": "2, 10, 30, 68, 130, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "200",
+        "B": "210",
+        "C": "222",
+        "D": "230"
+      },
+      "image": null,
+      "order": 17
+    },
+    {
+      "id": "19",
+      "question": "6, 11, 21, 41, 81, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "151",
+        "B": "161",
+        "C": "162",
+        "D": "163"
+      },
+      "image": null,
+      "order": 18
+    },
+    {
+      "id": "20",
+      "question": "9, 16, 25, 36, 49, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "56",
+        "B": "60",
+        "C": "64",
+        "D": "72"
+      },
+      "image": null,
+      "order": 19
+    },
+    {
+      "id": "21",
+      "question": "A, C, F, J, O, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "S",
+        "B": "T",
+        "C": "U",
+        "D": "V"
+      },
+      "image": null,
+      "order": 20
+    },
+    {
+      "id": "22",
+      "question": "B, E, I, N, T, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "X",
+        "B": "Y",
+        "C": "Z",
+        "D": "A"
+      },
+      "image": null,
+      "order": 21
+    },
+    {
+      "id": "23",
+      "question": "Z, W, S, N, H, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "A",
+        "B": "B",
+        "C": "C",
+        "D": "D"
+      },
+      "image": null,
+      "order": 22
+    },
+    {
+      "id": "24",
+      "question": "C, F, J, O, U, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "A",
+        "B": "B",
+        "C": "C",
+        "D": "D"
+      },
+      "image": null,
+      "order": 23
+    },
+    {
+      "id": "25",
+      "question": "AZ, BY, CX, DW, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "EU",
+        "B": "EV",
+        "C": "FU",
+        "D": "FV"
+      },
+      "image": null,
+      "order": 24
+    },
+    {
+      "id": "26",
+      "question": "ACE, BDF, CEG, ?",
+      "subject": "IQ",
+      "options": {
+        "A": "DFH",
+        "B": "DEH",
+        "C": "EFG",
+        "D": "DGH"
+      },
+      "image": null,
+      "order": 25
+    },
+    {
+      "id": "27",
+      "question": "যদি A=1, B=2, ... Z=26 হয়, তবে CAT-এর মান কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "21",
+        "B": "22",
+        "C": "24",
+        "D": "26"
+      },
+      "image": null,
+      "order": 26
+    },
+    {
+      "id": "28",
+      "question": "একটি কোডে DOG লেখা হয় EPH। একই নিয়মে CAT কী হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "DBU",
+        "B": "DBS",
+        "C": "CBU",
+        "D": "EBU"
+      },
+      "image": null,
+      "order": 27
+    },
+    {
+      "id": "29",
+      "question": "ইংরেজি বর্ণমালার ডান দিক থেকে ৮ম অক্ষর কোনটি?",
+      "subject": "IQ",
+      "options": {
+        "A": "R",
+        "B": "S",
+        "C": "T",
+        "D": "U"
+      },
+      "image": null,
+      "order": 28
+    },
+    {
+      "id": "30",
+      "question": "J-এর ৫ ঘর পরে কোন অক্ষর?",
+      "subject": "IQ",
+      "options": {
+        "A": "N",
+        "B": "O",
+        "C": "P",
+        "D": "Q"
+      },
+      "image": null,
+      "order": 29
+    },
+    {
+      "id": "31",
+      "question": "কলম : লেখা :: ছুরি : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "কাটা",
+        "B": "ধোয়া",
+        "C": "মাপা",
+        "D": "রং করা"
+      },
+      "image": null,
+      "order": 30
+    },
+    {
+      "id": "32",
+      "question": "চোখ : দেখা :: কান : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "বলা",
+        "B": "শোনা",
+        "C": "গন্ধ নেওয়া",
+        "D": "স্পর্শ"
+      },
+      "image": null,
+      "order": 31
+    },
+    {
+      "id": "33",
+      "question": "মাছ : পানি :: পাখি : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "মাটি",
+        "B": "আকাশ",
+        "C": "গাছের ফল",
+        "D": "গুহা"
+      },
+      "image": null,
+      "order": 32
+    },
+    {
+      "id": "34",
+      "question": "বই : পাঠক :: খাবার : ?",
+      "subject": "IQ",
+      "options": {
+        "A": "রাঁধুনি",
+        "B": "ক্ষুধা",
+        "C": "ভোক্তা",
+        "D": "রান্নাঘর"
+      },
+      "image": null,
+      "order": 33
+    },
+    {
+      "id": "35",
+      "question": "একটি ঘনকের মোট কয়টি শীর্ষবিন্দু থাকে?",
+      "subject": "IQ",
+      "options": {
+        "A": "6",
+        "B": "8",
+        "C": "10",
+        "D": "12"
+      },
+      "image": null,
+      "order": 34
+    },
+    {
+      "id": "36",
+      "question": "রাহিমের বয়স করিমের দ্বিগুণ। তাদের বয়সের যোগফল ৩৬ বছর। করিমের বয়স কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "10 বছর",
+        "B": "12 বছর",
+        "C": "14 বছর",
+        "D": "18 বছর"
+      },
+      "image": null,
+      "order": 35
+    },
+    {
+      "id": "37",
+      "question": "নিচের কোন সংখ্যাটি মৌলিক সংখ্যা নয়?",
+      "subject": "IQ",
+      "options": {
+        "A": "2",
+        "B": "3",
+        "C": "5",
+        "D": "9"
+      },
+      "image": null,
+      "order": 36
+    },
+    {
+      "id": "38",
+      "question": "একটি ঘড়িতে ২টা ৩০ মিনিটে ঘণ্টা ও মিনিটের কাঁটার ক্ষুদ্রতর কোণ কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "90°",
+        "B": "105°",
+        "C": "120°",
+        "D": "135°"
+      },
+      "image": null,
+      "order": 37
+    },
+    {
+      "id": "39",
+      "question": "একটি সংখ্যার ৪০% হলো ২৮। সংখ্যাটি কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "60",
+        "B": "65",
+        "C": "70",
+        "D": "75"
+      },
+      "image": null,
+      "order": 38
+    },
+    {
+      "id": "40",
+      "question": "একটি আয়তক্ষেত্রের দৈর্ঘ্য ১২ সেমি ও প্রস্থ ৫ সেমি। ক্ষেত্রফল কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "17 বর্গ সেমি",
+        "B": "34 বর্গ সেমি",
+        "C": "60 বর্গ সেমি",
+        "D": "120 বর্গ সেমি"
+      },
+      "image": null,
+      "order": 39
+    },
+    {
+      "id": "41",
+      "question": "যদি BOOK-কে CPPL লেখা হয়, তবে FISH কীভাবে লেখা হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "GJTI",
+        "B": "GJSH",
+        "C": "EHRG",
+        "D": "GJTH"
+      },
+      "image": null,
+      "order": 40
+    },
+    {
+      "id": "42",
+      "question": "একটি কোডে SUN = 54 (অক্ষরের অবস্থান যোগ), তবে MOON = ?",
+      "subject": "IQ",
+      "options": {
+        "A": "53",
+        "B": "54",
+        "C": "55",
+        "D": "56"
+      },
+      "image": null,
+      "order": 41
+    },
+    {
+      "id": "43",
+      "question": "যদি RED = 27 (R=18, E=5, D=4), তবে BLUE-এর মান কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "38",
+        "B": "40",
+        "C": "42",
+        "D": "44"
+      },
+      "image": null,
+      "order": 42
+    },
+    {
+      "id": "44",
+      "question": "একটি কোডে 123 মানে BIG, 456 মানে CAT এবং 789 মানে DOG। এখানে 2 কোন অক্ষর বোঝায়?",
+      "subject": "IQ",
+      "options": {
+        "A": "B",
+        "B": "I",
+        "C": "G",
+        "D": "C"
+      },
+      "image": null,
+      "order": 43
+    },
+    {
+      "id": "45",
+      "question": "যদি EAST-কে FBTU লেখা হয়, তবে WEST কী হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "XFTU",
+        "B": "XFTV",
+        "C": "VDRS",
+        "D": "XFSU"
+      },
+      "image": null,
+      "order": 44
+    },
+    {
+      "id": "46",
+      "question": "একটি সংকেতে A=Z, B=Y, C=X হলে DOG-এর সংকেত কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "WLT",
+        "B": "WLU",
+        "C": "VLT",
+        "D": "WLS"
+      },
+      "image": null,
+      "order": 45
+    },
+    {
+      "id": "47",
+      "question": "একটি শ্রেণিতে ২৪ জন শিক্ষার্থীর মধ্যে ১৫ জন মেয়ে। ছেলে শিক্ষার্থীর সংখ্যা কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "7",
+        "B": "8",
+        "C": "9",
+        "D": "10"
+      },
+      "image": null,
+      "order": 46
+    },
+    {
+      "id": "48",
+      "question": "একটি কোডে TABLE = UBCMF। CHAIR-এর কোড কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "DIBJS",
+        "B": "DIBIR",
+        "C": "DIBJT",
+        "D": "CIBJS"
+      },
+      "image": null,
+      "order": 47
+    },
+    {
+      "id": "49",
+      "question": "যদি 2468 লেখা হয় 1357, তবে 9753 লেখা হবে কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "8642",
+        "B": "8641",
+        "C": "8752",
+        "D": "8652"
+      },
+      "image": null,
+      "order": 48
+    },
+    {
+      "id": "50",
+      "question": "একটি সংকেতে ‘লাল’ মানে ‘নীল’, ‘নীল’ মানে ‘সবুজ’, ‘সবুজ’ মানে ‘হলুদ’। ঘাসের রং কী নামে সংকেতায়িত হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "লাল",
+        "B": "নীল",
+        "C": "সবুজ",
+        "D": "হলুদ"
+      },
+      "image": null,
+      "order": 49
+    },
+    {
+      "id": "51",
+      "question": "সব গোলাপ ফুল। কিছু ফুল লাল। কোন সিদ্ধান্তটি অবশ্যই সত্য?",
+      "subject": "IQ",
+      "options": {
+        "A": "সব গোলাপ লাল",
+        "B": "কিছু গোলাপ লাল",
+        "C": "সব গোলাপ ফুল",
+        "D": "কোনো ফুল গোলাপ নয়"
+      },
+      "image": null,
+      "order": 50
+    },
+    {
+      "id": "52",
+      "question": "সব A হলো B এবং সব B হলো C। কোনটি অবশ্যই সত্য?",
+      "subject": "IQ",
+      "options": {
+        "A": "সব C হলো A",
+        "B": "সব A হলো C",
+        "C": "কোনো A হলো C নয়",
+        "D": "কিছু C হলো A"
+      },
+      "image": null,
+      "order": 51
+    },
+    {
+      "id": "53",
+      "question": "রহিম করিমের চেয়ে লম্বা, করিম জামালের চেয়ে লম্বা। সবচেয়ে খাটো কে?",
+      "subject": "IQ",
+      "options": {
+        "A": "রহিম",
+        "B": "করিম",
+        "C": "জামাল",
+        "D": "নির্ধারণ করা যায় না"
+      },
+      "image": null,
+      "order": 52
+    },
+    {
+      "id": "54",
+      "question": "পাঁচজনের মধ্যে রিনা সুমির আগে, সুমি তানিয়ার আগে। ক্রমে সবচেয়ে পরে কে?",
+      "subject": "IQ",
+      "options": {
+        "A": "রিনা",
+        "B": "সুমি",
+        "C": "তানিয়া",
+        "D": "তথ্য অপর্যাপ্ত"
+      },
+      "image": null,
+      "order": 53
+    },
+    {
+      "id": "55",
+      "question": "একটি সারিতে আরিফ বাম দিক থেকে ৭ম এবং ডান দিক থেকে ৯ম। সারিতে মোট কতজন?",
+      "subject": "IQ",
+      "options": {
+        "A": "14",
+        "B": "15",
+        "C": "16",
+        "D": "17"
+      },
+      "image": null,
+      "order": 54
+    },
+    {
+      "id": "56",
+      "question": "একটি ক্লাসে ৩০ জন। নীলা ওপর থেকে ৮ম। নিচ থেকে তার অবস্থান কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "21তম",
+        "B": "22তম",
+        "C": "23তম",
+        "D": "24তম"
+      },
+      "image": null,
+      "order": 55
+    },
+    {
+      "id": "57",
+      "question": "সব পাখির ডানা আছে। পেঙ্গুইন পাখি। কোনটি অবশ্যই সত্য?",
+      "subject": "IQ",
+      "options": {
+        "A": "পেঙ্গুইন উড়তে পারে",
+        "B": "পেঙ্গুইনের ডানা আছে",
+        "C": "সব ডানাওয়ালা প্রাণী পাখি",
+        "D": "পেঙ্গুইন স্তন্যপায়ী"
+      },
+      "image": null,
+      "order": 56
+    },
+    {
+      "id": "58",
+      "question": "কিছু ছাত্র খেলোয়াড়। সব খেলোয়াড় সুস্থ। কোন সিদ্ধান্তটি সঠিক?",
+      "subject": "IQ",
+      "options": {
+        "A": "সব ছাত্র সুস্থ",
+        "B": "কিছু ছাত্র সুস্থ",
+        "C": "কোনো ছাত্র সুস্থ নয়",
+        "D": "সব সুস্থ ব্যক্তি ছাত্র"
+      },
+      "image": null,
+      "order": 57
+    },
+    {
+      "id": "59",
+      "question": "আজ বুধবার হলে ১০ দিন পর কী বার হবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "শুক্রবার",
+        "B": "শনিবার",
+        "C": "রবিবার",
+        "D": "সোমবার"
+      },
+      "image": null,
+      "order": 58
+    },
+    {
+      "id": "60",
+      "question": "গতকাল শুক্রবার হলে আগামীকাল কী বার?",
+      "subject": "IQ",
+      "options": {
+        "A": "শনিবার",
+        "B": "রবিবার",
+        "C": "সোমবার",
+        "D": "মঙ্গলবার"
+      },
+      "image": null,
+      "order": 59
+    },
+    {
+      "id": "61",
+      "question": "এক ব্যক্তি উত্তর দিকে ৫ মিটার গেল, তারপর ডানে ৩ মিটার গেল। এখন সে কোন দিকে মুখ করে?",
+      "subject": "IQ",
+      "options": {
+        "A": "উত্তর",
+        "B": "দক্ষিণ",
+        "C": "পূর্ব",
+        "D": "পশ্চিম"
+      },
+      "image": null,
+      "order": 60
+    },
+    {
+      "id": "62",
+      "question": "একজন পূর্ব দিকে ৪ কিমি গিয়ে বামে ঘুরে ৩ কিমি গেল। শুরুর স্থান থেকে সে কোন দিকে?",
+      "subject": "IQ",
+      "options": {
+        "A": "উত্তর-পূর্ব",
+        "B": "দক্ষিণ-পূর্ব",
+        "C": "উত্তর-পশ্চিম",
+        "D": "দক্ষিণ-পশ্চিম"
+      },
+      "image": null,
+      "order": 61
+    },
+    {
+      "id": "63",
+      "question": "রবি দক্ষিণমুখী। সে বামে ঘুরল। এখন কোন দিকে মুখ করে?",
+      "subject": "IQ",
+      "options": {
+        "A": "পূর্ব",
+        "B": "পশ্চিম",
+        "C": "উত্তর",
+        "D": "দক্ষিণ"
+      },
+      "image": null,
+      "order": 62
+    },
+    {
+      "id": "64",
+      "question": "একটি ঘড়িতে ৩টা বাজলে ঘণ্টা ও মিনিটের কাঁটার মধ্যবর্তী কোণ কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "60°",
+        "B": "75°",
+        "C": "90°",
+        "D": "120°"
+      },
+      "image": null,
+      "order": 63
+    },
+    {
+      "id": "65",
+      "question": "ঘড়িতে ৬টা বাজলে দুই কাঁটার মধ্যবর্তী কোণ কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "90°",
+        "B": "120°",
+        "C": "150°",
+        "D": "180°"
+      },
+      "image": null,
+      "order": 64
+    },
+    {
+      "id": "66",
+      "question": "এক বছরে সাধারণত কতটি অধিবর্ষের দিন থাকে?",
+      "subject": "IQ",
+      "options": {
+        "A": "0",
+        "B": "1",
+        "C": "2",
+        "D": "3"
+      },
+      "image": null,
+      "order": 65
+    },
+    {
+      "id": "67",
+      "question": "একটি মাসের ১ তারিখ সোমবার হলে ৮ তারিখ কী বার?",
+      "subject": "IQ",
+      "options": {
+        "A": "রবিবার",
+        "B": "সোমবার",
+        "C": "মঙ্গলবার",
+        "D": "বুধবার"
+      },
+      "image": null,
+      "order": 66
+    },
+    {
+      "id": "68",
+      "question": "একটি দৌড়ে করিম সামনে থেকে ১২তম এবং পেছন থেকে ৮ম। মোট প্রতিযোগী কতজন?",
+      "subject": "IQ",
+      "options": {
+        "A": "18",
+        "B": "19",
+        "C": "20",
+        "D": "21"
+      },
+      "image": null,
+      "order": 67
+    },
+    {
+      "id": "69",
+      "question": "A, B-এর ভাই। B, C-এর বোন। C, D-এর বাবা। A-এর সঙ্গে D-এর সম্পর্ক কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "চাচা/কাকা",
+        "B": "ভাই",
+        "C": "দাদা",
+        "D": "মামা"
+      },
+      "image": null,
+      "order": 68
+    },
+    {
+      "id": "70",
+      "question": "একটি পরিবারে P হলো Q-এর মা, Q হলো R-এর ভাই। P-এর সঙ্গে R-এর সম্পর্ক কী?",
+      "subject": "IQ",
+      "options": {
+        "A": "বোন",
+        "B": "মা",
+        "C": "খালা",
+        "D": "দাদি"
+      },
+      "image": null,
+      "order": 69
+    },
+    {
+      "id": "71",
+      "question": "একটি সংখ্যার ২৫% = ৪০। সংখ্যাটি কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "120",
+        "B": "140",
+        "C": "160",
+        "D": "180"
+      },
+      "image": null,
+      "order": 70
+    },
+    {
+      "id": "72",
+      "question": "৮ জন শ্রমিক একটি কাজ ৬ দিনে করে। একই হারে ৪ জন শ্রমিক কাজটি কত দিনে করবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "8",
+        "B": "10",
+        "C": "12",
+        "D": "14"
+      },
+      "image": null,
+      "order": 71
+    },
+    {
+      "id": "73",
+      "question": "একটি পণ্যের দাম ২০০ টাকা। ১০% ছাড়ের পর দাম কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "170",
+        "B": "175",
+        "C": "180",
+        "D": "190"
+      },
+      "image": null,
+      "order": 72
+    },
+    {
+      "id": "74",
+      "question": "দুই সংখ্যার অনুপাত ৩:৫ এবং যোগফল ৪০। ছোট সংখ্যা কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "12",
+        "B": "15",
+        "C": "18",
+        "D": "25"
+      },
+      "image": null,
+      "order": 73
+    },
+    {
+      "id": "75",
+      "question": "একটি ট্রেন ৬০ কিমি/ঘণ্টা বেগে ২.৫ ঘণ্টায় কত দূর যাবে?",
+      "subject": "IQ",
+      "options": {
+        "A": "120 km",
+        "B": "130 km",
+        "C": "150 km",
+        "D": "180 km"
+      },
+      "image": null,
+      "order": 74
+    },
+    {
+      "id": "76",
+      "question": "৫টি কলমের দাম ৭৫ টাকা হলে ৮টি কলমের দাম কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "100",
+        "B": "110",
+        "C": "120",
+        "D": "125"
+      },
+      "image": null,
+      "order": 75
+    },
+    {
+      "id": "77",
+      "question": "একটি সংখ্যা ২০% বৃদ্ধি পেয়ে ৯৬ হয়েছে। মূল সংখ্যা কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "76",
+        "B": "80",
+        "C": "82",
+        "D": "84"
+      },
+      "image": null,
+      "order": 76
+    },
+    {
+      "id": "78",
+      "question": "একটি বাক্সে ৩টি লাল ও ২টি নীল বল আছে। না দেখে একটি বল তুললে লাল হওয়ার সম্ভাবনা কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "1/5",
+        "B": "2/5",
+        "C": "3/5",
+        "D": "4/5"
+      },
+      "image": null,
+      "order": 77
+    },
+    {
+      "id": "79",
+      "question": "৪, ৬, ৮, ১০, ১২ সংখ্যাগুলোর গড় কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "7",
+        "B": "8",
+        "C": "9",
+        "D": "10"
+      },
+      "image": null,
+      "order": 78
+    },
+    {
+      "id": "80",
+      "question": "একটি সংখ্যার দ্বিগুণের সঙ্গে ৭ যোগ করলে ২৫ হয়। সংখ্যাটি কত?",
+      "subject": "IQ",
+      "options": {
+        "A": "7",
+        "B": "8",
+        "C": "9",
+        "D": "10"
+      },
+      "image": null,
+      "order": 79
+    }
+  ]
+}
